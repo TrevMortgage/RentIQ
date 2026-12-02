@@ -11,6 +11,6 @@
     "refresh-data": "node -e \"new (require('./lib/checker').Checker)('data').refresh().then(()=>console.log('ok'))\"",
     "verify": "node scripts/verify.js 400",
     "batch": "node scripts/batch.js",
-    "test": "node --test test/"
+    "test": "node --test"
   }
 }
