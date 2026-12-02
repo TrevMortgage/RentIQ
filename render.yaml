@@ -3,7 +3,7 @@ services:
   - type: web
     name: rentiq
     runtime: node
-    plan: starter
+    plan: free        # switch to "starter" (~$7/mo) before sharing with clients: free sleeps when idle
     region: virginia
     buildCommand: npm install
     startCommand: npm start
