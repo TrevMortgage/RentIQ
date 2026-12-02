@@ -65,3 +65,42 @@ test('no rate entered => no debt-dependent figures, never a silent 0% loan', () 
   assert.strictEqual(U.DEFAULTS.ratePct, null);
   assert.strictEqual(U.DEFAULTS.pointsPct, null);
 });
+
+test('loan balance and IRR helpers', () => {
+  close(U.balanceAfter(200000, 6, 30, false, 0), 200000);
+  close(U.balanceAfter(200000, 6, 30, false, 360), 0, 0.5);
+  // after 5 years of $200k @6%/30y, balance ~ $186,108.71
+  close(U.balanceAfter(200000, 6, 30, false, 60), 186108.71, 1);
+  close(U.balanceAfter(200000, 6, 30, true, 60), 200000);
+  close(U.irr([-100, 110]), 10, 1e-6);
+  close(U.irr([-1000, 100, 100, 1100]), 10, 1e-6);
+});
+
+test('invest(): ratios, break-even, max offer, projection', () => {
+  const v = U.invest(deal, 'ltr', { years: 5 });
+  close(v.rentToPricePct, 0.9);
+  close(v.grm, 200000 / 21600);
+  // break-even rent makes cash flow exactly zero
+  const be = v.breakEvenIncomeMo;
+  const d2 = JSON.parse(JSON.stringify(deal)); d2.ltr.rentMo = be;
+  close(U.longTerm(d2).cashFlowMo, 0, 0.01);
+  // max offer: at that price cash flow >= 0 and DSCR >= 1; slightly above, it fails
+  const p = v.maxOffer.price;
+  const at = U.longTerm({ ...deal, price: p });
+  assert.ok(at.cashFlowMo >= -0.01 && at.lenderDscr >= 1 - 1e-6);
+  const above = U.longTerm({ ...deal, price: p + 1000 });
+  assert.ok(above.cashFlowMo < 0 || above.lenderDscr < 1);
+  assert.equal(v.projection.rows.length, 5);
+  const y1 = v.projection.rows[0];
+  close(y1.cashFlowYr, U.longTerm(deal).cashFlowMo * 12, 0.01);
+  close(y1.loanBal, U.balanceAfter(150000, 6, 30, false, 12));
+  assert.ok(v.projection.irrPct > 0 && v.projection.irrPct < 40);
+});
+
+test('invest() withholds debt figures when no rate is entered', () => {
+  const v = U.invest({ ...deal, ratePct: null }, 'ltr');
+  assert.equal(v.breakEvenIncomeMo, null);
+  assert.equal(v.maxOffer, null);
+  assert.equal(v.projection, null);
+  assert.ok(v.grm > 0);
+});

@@ -20,6 +20,7 @@ const DATA_DIR = path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const usda = new Checker(DATA_DIR);
+const { floodZone } = require('./lib/flood');
 
 // ---------- helpers ----------
 const hits = new Map();
@@ -230,6 +231,24 @@ async function api(req, res, url, ctx) {
       address: deal && deal.address, summary: deal && deal.summary,
     });
     return send(res, 200, { ok: true, id: fr.id, dealId });
+  }
+
+  if (p === '/api/market' && req.method === 'GET') {
+    if (process.env.ACCESS_CODE && !safeEqual(req.headers['x-access-code'] || '', process.env.ACCESS_CODE)) {
+      throw httpError(401, 'access_code_required');
+    }
+    // Costs a RentCast call per new zip, so only signed-in users get it once accounts are on.
+    if (db.enabled() && !ctx.lead) throw httpError(401, 'signup_required');
+    if (rateLimited(ctx.ip, 'market', 6)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    const zip = String(url.searchParams.get('zip') || '');
+    if (!/^\d{5}$/.test(zip)) throw httpError(400, 'Provide a 5-digit ZIP code.');
+    const m = await rentcast.marketStats(zip);
+    return m ? send(res, 200, m) : send(res, 404, { error: 'No market data for that ZIP.' });
+  }
+  if (p === '/api/flood' && req.method === 'GET') {
+    if (rateLimited(ctx.ip, 'flood', 20)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    const z = await floodZone(url.searchParams.get('lat'), url.searchParams.get('lng'));
+    return send(res, 200, z || { zone: null, unavailable: true, label: 'Flood data unavailable right now' });
   }
 
   if (p === '/api/usda/check' || p === '/api/check') {

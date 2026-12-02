@@ -29,3 +29,12 @@ Behind an HTTP proxy, add `NODE_USE_ENV_PROXY=1` (Node 22.21+).
   STR counts a configurable % of projected revenue (default 75%). Co-living defaults to long-term market rent.
 - Price defaults to RentCast's AVM; users should enter the real asking/offer price (AVMs miss land and condition).
 - Taxes come from the county record when RentCast has it; otherwise a 0.9% placeholder.
+
+## Investor tools (Dec 2026)
+
+- **Strategy comparison**: long-term, short-term, and co-living side by side; click one for the full breakdown.
+- **Investor metrics** (`RentIQ.invest()` in `lib/underwrite.js`): rent-to-price, GRM, expense ratio, break-even occupancy, break-even rent/revenue, and max offer price for a cash-flow and DSCR target.
+- **Hold-period projection**: equity, cumulative cash flow, IRR, equity multiple. The growth rates are the user's assumptions.
+- **Flood zone**: `GET /api/flood?lat=&lng=` queries FEMA NFHL (no key). If FEMA can't be reached it returns "unavailable".
+- **ZIP market trends**: `GET /api/market?zip=` calls RentCast `/markets`. That's 1 API call per new ZIP, cached 30 days. Only signed-in users can load it once accounts are on.
+- **Map** of the subject property and its comps (Leaflet + OpenStreetMap tiles).
