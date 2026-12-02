@@ -1,0 +1,12 @@
+{
+  "source": "https://rdgdwe.sc.egov.usda.gov/arcgis/rest/services/Eligibility/Eligibility/MapServer/4",
+  "bbox": [
+    -84.33,
+    33.84,
+    -75.46,
+    36.59
+  ],
+  "polygonCount": 531,
+  "fetchedAt": "2026-12-02T01:16:56.985Z",
+  "usdaLatestEditDate": "2023-07-25T10:32:56.000Z"
+}

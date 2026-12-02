@@ -1,0 +1,13 @@
+{
+  "name": "usda-area-checker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Checks whether North Carolina addresses fall in USDA Rural Development eligible areas.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "refresh-data": "node -e \"new (require('./lib/checker').Checker)('data').refresh().then(()=>console.log('ok'))\"",
+    "verify": "node scripts/verify.js 400",
+    "batch": "node scripts/batch.js"
+  }
+}
