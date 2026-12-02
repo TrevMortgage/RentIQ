@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RentIQ Admin</title>
+<style>
+  :root { --bg:#f6f6f3; --card:#fff; --ink:#1b1b19; --muted:#6a6963; --line:#e3e2dc; --accent:#1f4e79; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --card:#1e1e1c; --ink:#ecebe6; --muted:#a3a29b; --line:#34342f; --accent:#8ab8e6; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1200px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:24px 0 8px; }
+  a { color:var(--accent); }
+  .wrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:.8rem; }
+  td.wrapcell { white-space:normal; min-width:220px; }
+  .muted { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>RentIQ leads</h1>
+  <p class="muted">Download: <a href="/admin/leads.csv">leads.csv</a> · <a href="/admin/finance.csv">finance-requests.csv</a></p>
+  <h2>Financing requests</h2>
+  <div class="wrap"><table id="fin"></table></div>
+  <h2>All accounts</h2>
+  <div class="wrap"><table id="leads"></table></div>
+</main>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt = (s) => s ? new Date(s).toLocaleString() : '';
+const money = (n) => n == null ? '—' : (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
+fetch('/admin/data').then((r) => r.json()).then(({ leads, finance }) => {
+  document.getElementById('fin').innerHTML = '<tr><th>When</th><th>Name</th><th>Email</th><th>Phone</th><th>Call/text OK</th><th>Strategy</th><th>Property</th><th>Price</th><th>Details</th></tr>' +
+    (finance.length ? finance.map((f) => `<tr><td>${dt(f.created_at)}</td><td>${esc(f.name)}</td><td><a href="mailto:${esc(f.email)}">${esc(f.email)}</a></td><td>${esc(f.phone)}</td><td>${f.contact_consent ? 'Yes' : 'No'}</td><td>${esc(f.strategy)}</td><td>${esc(f.address)}</td><td>${money(f.summary && f.summary.price)}</td><td class="wrapcell">${esc(Object.entries(f.details || {}).filter(([, v]) => v).map(([k, v]) => k + ': ' + v).join(' · '))}</td></tr>`).join('')
+      : '<tr><td colspan="9" class="muted">None yet.</td></tr>');
+  document.getElementById('leads').innerHTML = '<tr><th>Signed up</th><th>Last seen</th><th>Name</th><th>Email</th><th>Phone</th><th>Call/text OK</th><th>Lookups</th><th>Saved deals</th><th>Finance requests</th></tr>' +
+    (leads.length ? leads.map((l) => `<tr><td>${dt(l.created_at)}</td><td>${dt(l.last_seen_at)}</td><td>${esc(l.name)}</td><td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></td><td>${esc(l.phone)}</td><td>${l.contact_consent ? 'Yes' : 'No'}</td><td>${l.lookups}</td><td>${l.deals}</td><td>${l.finance_requests}</td></tr>`).join('')
+      : '<tr><td colspan="9" class="muted">None yet.</td></tr>');
+});
+</script>
+</body>
+</html>

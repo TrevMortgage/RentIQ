@@ -1,22 +1,27 @@
 'use strict';
-// RentIQ server. Zero dependencies; Node 18+.
-//   RENTCAST_API_KEY=... node server.js   -> http://localhost:3000
-// Env: PORT, RENTCAST_API_KEY, NEAR_BOUNDARY_M, REFRESH_HOURS
+// RentIQ server. Node 18+. Only dependency: pg (used when DATABASE_URL is set).
+//   RENTCAST_API_KEY=... [DATABASE_URL=postgres://...] node server.js   -> http://localhost:3000
+// Env: PORT, RENTCAST_API_KEY, DATABASE_URL, ADMIN_PASSWORD, ACCESS_CODE, FREE_LOOKUPS (default 3),
+//      LEAD_WEBHOOK_URL (optional: POSTs new leads/finance requests as JSON, e.g. to Zapier -> your CRM)
 
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { Checker } = require('./lib/checker');
 const rentcast = require('./lib/rentcast');
+const db = require('./lib/db');
+const compliance = require('./config/compliance');
 
 const PORT = Number(process.env.PORT || 3000);
 const REFRESH_HOURS = Number(process.env.REFRESH_HOURS || 24);
+const FREE_LOOKUPS = Number(process.env.FREE_LOOKUPS || 3);
 const DATA_DIR = path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const usda = new Checker(DATA_DIR);
 
-// Per-IP rate limits: property lookups cost money, so they are much tighter.
+// ---------- helpers ----------
 const hits = new Map();
 function rateLimited(ip, bucket, maxPerMinute) {
   const k = `${bucket}:${ip}`;
@@ -27,58 +32,274 @@ function rateLimited(ip, bucket, maxPerMinute) {
   return arr.length > maxPerMinute;
 }
 
-function send(res, code, body, type = 'application/json') {
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+function parseCookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function cookie(req, name, value, maxAgeDays) {
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.round(maxAgeDays * 86400)}${secure}`;
+}
+
+function send(res, code, body, type = 'application/json', headers = {}) {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...headers });
   res.end(type === 'application/json' ? JSON.stringify(body) : body);
 }
 
+async function readJson(req, limit = 32 * 1024) {
+  if (!/application\/json/.test(req.headers['content-type'] || '')) throw httpError(415, 'Expected JSON');
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > limit) throw httpError(413, 'Request too large');
+    chunks.push(c);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw httpError(400, 'Invalid JSON'); }
+}
+
+function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
+
+const clean = (s, max = 200) => String(s ?? '').trim().slice(0, max);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+function normPhone(p) {
+  const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : null;
+}
+
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+// Optional: forward lead events to a webhook (Zapier/Make -> CRM). Failures never block the user.
+function notify(event, payload) {
+  console.log(`[lead] ${event}`, JSON.stringify({ email: payload.email, id: payload.id }));
+  if (!process.env.LEAD_WEBHOOK_URL) return;
+  fetch(process.env.LEAD_WEBHOOK_URL, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event, at: new Date().toISOString(), ...payload }),
+    signal: AbortSignal.timeout(10000),
+  }).catch((e) => console.error('lead webhook failed:', e.message));
+}
+
+const csvCell = (v) => {
+  const s = v == null ? '' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s; // block spreadsheet formula injection
+  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+const toCsv = (rows) => rows.length
+  ? [Object.keys(rows[0]).join(','), ...rows.map((r) => Object.values(r).map(csvCell).join(','))].join('\n')
+  : '';
+
+// ---------- request context ----------
+async function context(req, res) {
+  const cookies = parseCookies(req);
+  const setCookies = [];
+  let visitorId = cookies.rq_vid;
+  if (!visitorId || !/^[A-Za-z0-9_-]{16,64}$/.test(visitorId)) {
+    visitorId = crypto.randomBytes(16).toString('base64url');
+    setCookies.push(cookie(req, 'rq_vid', visitorId, 365));
+  }
+  const lead = db.enabled() ? await db.leadForSession(cookies.rq_session) : null;
+  if (setCookies.length) res.setHeader('Set-Cookie', setCookies);
+  return {
+    ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(),
+    visitorId, lead, sessionToken: cookies.rq_session,
+  };
+}
+
+function requireLead(ctx) {
+  if (!db.enabled()) throw httpError(503, 'Accounts are not set up yet.');
+  if (!ctx.lead) throw httpError(401, 'signup_required');
+}
+
+// ---------- API routes ----------
+async function api(req, res, url, ctx) {
+  const p = url.pathname;
+
+  if (p === '/api/me' && req.method === 'GET') {
+    const used = db.enabled() && !ctx.lead ? await db.distinctLookups(ctx.visitorId) : 0;
+    return send(res, 200, {
+      accountsEnabled: db.enabled(),
+      lead: ctx.lead && { name: ctx.lead.name, email: ctx.lead.email },
+      freeLookupsLeft: ctx.lead || !db.enabled() ? null : Math.max(0, FREE_LOOKUPS - used),
+      consentText: compliance.contactConsentText,
+      footerHtml: compliance.footerHtml,
+      privacyPolicyUrl: compliance.privacyPolicyUrl,
+    });
+  }
+
+  if (p === '/api/signup' && req.method === 'POST') {
+    if (!db.enabled()) throw httpError(503, 'Accounts are not set up yet.');
+    if (rateLimited(ctx.ip, 'signup', 5)) throw httpError(429, 'Too many attempts. Try again in a minute.');
+    const b = await readJson(req);
+    const name = clean(b.name, 100), email = clean(b.email, 200).toLowerCase();
+    const phone = b.phone ? normPhone(b.phone) : null;
+    if (name.length < 2) throw httpError(400, 'Please enter your name.');
+    if (!EMAIL_RE.test(email)) throw httpError(400, 'Please enter a valid email.');
+    if (b.phone && !phone) throw httpError(400, 'Please enter a 10-digit US phone number.');
+    if (b.contactConsent && !phone) throw httpError(400, 'Add a phone number to agree to calls and texts.');
+    const lead = await db.upsertLead({
+      name, email, phone, contactConsent: !!b.contactConsent, consentText: compliance.contactConsentText,
+      source: clean(b.source, 50) || 'signup', ip: ctx.ip, userAgent: clean(req.headers['user-agent'], 300),
+    });
+    const token = await db.createSession(lead.id);
+    res.setHeader('Set-Cookie', cookie(req, 'rq_session', token, 180));
+    notify(lead.is_new ? 'lead.created' : 'lead.returned', {
+      id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, contactConsent: lead.contact_consent,
+      source: clean(b.source, 50) || 'signup',
+    });
+    return send(res, 200, { ok: true, lead: { name: lead.name, email: lead.email } });
+  }
+
+  if (p === '/api/logout' && req.method === 'POST') {
+    if (db.enabled()) await db.deleteSession(ctx.sessionToken);
+    res.setHeader('Set-Cookie', cookie(req, 'rq_session', '', 0));
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === '/api/property' && req.method === 'GET') {
+    // Pre-launch gate: set ACCESS_CODE to keep strangers off your RentCast quota.
+    if (process.env.ACCESS_CODE && !safeEqual(req.headers['x-access-code'] || '', process.env.ACCESS_CODE)) {
+      throw httpError(401, 'access_code_required');
+    }
+    if (rateLimited(ctx.ip, 'prop', 6)) throw httpError(429, 'Too many lookups. Try again in a minute.');
+    const address = clean(url.searchParams.get('address'), 200);
+    if (address.length < 8) throw httpError(400, 'Enter a full street address.');
+    if (db.enabled() && !ctx.lead && !(await db.hasLookedUp(ctx.visitorId, address))) {
+      if ((await db.distinctLookups(ctx.visitorId)) >= FREE_LOOKUPS) throw httpError(401, 'signup_required');
+    }
+    const r = await rentcast.lookupProperty(address);
+    if (!r.facts && !r.value && !r.rent) throw httpError(404, "Couldn't find that address. Include city, state, and ZIP.");
+    if (db.enabled()) await db.recordLookup(ctx.visitorId, ctx.lead && ctx.lead.id, address);
+    if (r.facts && r.facts.latitude) r.usda = usda.classifyPoint(r.facts.longitude, r.facts.latitude);
+    return send(res, 200, r);
+  }
+
+  if (p === '/api/deals' && req.method === 'GET') {
+    requireLead(ctx);
+    return send(res, 200, { deals: await db.listDeals(ctx.lead.id) });
+  }
+  if (p === '/api/deals' && req.method === 'POST') {
+    requireLead(ctx);
+    const b = await readJson(req, 256 * 1024);
+    if (!b.inputs || typeof b.inputs !== 'object') throw httpError(400, 'Missing deal inputs');
+    const id = await db.saveDeal(ctx.lead.id, {
+      id: Number(b.id) || null, address: clean(b.address, 200), inputs: b.inputs,
+      property: b.property || null, summary: b.summary || null,
+    });
+    return send(res, 200, { id });
+  }
+  const dealMatch = p.match(/^\/api\/deals\/(\d+)$/);
+  if (dealMatch) {
+    requireLead(ctx);
+    const id = Number(dealMatch[1]);
+    if (req.method === 'GET') {
+      const d = await db.getDeal(ctx.lead.id, id);
+      return d ? send(res, 200, d) : send(res, 404, { error: 'Not found' });
+    }
+    if (req.method === 'DELETE') { await db.deleteDeal(ctx.lead.id, id); return send(res, 200, { ok: true }); }
+  }
+
+  if (p === '/api/finance' && req.method === 'POST') {
+    requireLead(ctx);
+    if (rateLimited(ctx.ip, 'finance', 5)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    const b = await readJson(req, 256 * 1024);
+    const details = {
+      experience: clean(b.experience, 50), propertiesOwned: clean(b.propertiesOwned, 20), timeline: clean(b.timeline, 50),
+      preapproved: clean(b.preapproved, 20), bestTime: clean(b.bestTime, 50), notes: clean(b.notes, 1000),
+    };
+    // Only attach a deal the requester owns; otherwise save the snapshot they sent.
+    let deal = b.dealId ? await db.getDeal(ctx.lead.id, Number(b.dealId)) : null;
+    if (!deal && b.deal && b.deal.inputs) {
+      const id = await db.saveDeal(ctx.lead.id, { address: clean(b.deal.address, 200), inputs: b.deal.inputs,
+        property: b.deal.property || null, summary: b.deal.summary || null });
+      deal = await db.getDeal(ctx.lead.id, id);
+    }
+    const dealId = deal ? Number(deal.id) : null;
+    const fr = await db.createFinanceRequest(ctx.lead.id, { dealId, strategy: clean(b.strategy, 30), details });
+    notify('finance.requested', {
+      id: fr.id, leadId: ctx.lead.id, name: ctx.lead.name, email: ctx.lead.email, phone: ctx.lead.phone,
+      contactConsent: ctx.lead.contact_consent, strategy: clean(b.strategy, 30), details,
+      address: deal && deal.address, summary: deal && deal.summary,
+    });
+    return send(res, 200, { ok: true, id: fr.id, dealId });
+  }
+
+  if (p === '/api/usda/check' || p === '/api/check') {
+    if (rateLimited(ctx.ip, 'usda', 30)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    const address = clean(url.searchParams.get('address'), 200);
+    if (!address) throw httpError(400, 'Provide ?address=');
+    return send(res, 200, await usda.checkAddress(address));
+  }
+  if (p === '/api/meta') return send(res, 200, usda.meta || {});
+
+  return send(res, 404, { error: 'Not found' });
+}
+
+// ---------- admin ----------
+function adminAuthorized(req) {
+  const pw = process.env.ADMIN_PASSWORD;
+  if (!pw || pw.length < 12) return false; // admin disabled unless a strong password is set
+  const m = (req.headers.authorization || '').match(/^Basic (.+)$/);
+  if (!m) return false;
+  const [user, pass] = Buffer.from(m[1], 'base64').toString().split(/:(.*)/s);
+  return user === 'admin' && safeEqual(pass || '', pw);
+}
+
+async function admin(req, res, url) {
+  if (!adminAuthorized(req)) {
+    return send(res, 401, 'Admin login required (user: admin). Set ADMIN_PASSWORD (12+ characters) to enable.',
+      'text/plain', { 'WWW-Authenticate': 'Basic realm="RentIQ admin"' });
+  }
+  if (!db.enabled()) return send(res, 503, 'Database not configured (set DATABASE_URL).', 'text/plain');
+  if (url.pathname === '/admin/leads.csv') {
+    return send(res, 200, toCsv(await db.adminLeads()), 'text/csv', { 'Content-Disposition': 'attachment; filename="rentiq-leads.csv"' });
+  }
+  if (url.pathname === '/admin/finance.csv') {
+    const rows = (await db.adminFinanceRequests()).map((r) => ({ ...r, details: JSON.stringify(r.details), summary: JSON.stringify(r.summary) }));
+    return send(res, 200, toCsv(rows), 'text/csv', { 'Content-Disposition': 'attachment; filename="rentiq-finance-requests.csv"' });
+  }
+  if (url.pathname === '/admin' || url.pathname === '/admin/') {
+    return send(res, 200, fs.readFileSync(path.join(PUBLIC_DIR, 'admin.html')), 'text/html; charset=utf-8');
+  }
+  if (url.pathname === '/admin/data') {
+    return send(res, 200, { leads: await db.adminLeads(), finance: await db.adminFinanceRequests() });
+  }
+  return send(res, 404, 'Not found', 'text/plain');
+}
+
+// ---------- static ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml' };
+function serveStatic(req, res, url) {
+  let rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  if (rel === 'usda') rel = 'usda.html';
+  if (rel === 'admin.html') return send(res, 404, 'Not found', 'text/plain');
+  if (rel === 'underwrite.js') return send(res, 200, fs.readFileSync(path.join(__dirname, 'lib/underwrite.js')), MIME['.js']);
+  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    return send(res, 404, 'Not found', 'text/plain');
+  }
+  return send(res, 200, fs.readFileSync(file), MIME[path.extname(file)] || 'application/octet-stream');
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
   try {
-    if (url.pathname === '/api/property') {
-      // Temporary gate until accounts exist: set ACCESS_CODE in Render to keep strangers off your RentCast quota.
-      if (process.env.ACCESS_CODE && req.headers['x-access-code'] !== process.env.ACCESS_CODE) {
-        return send(res, 401, { error: 'access_code_required' });
-      }
-      if (rateLimited(ip, 'prop', 6)) return send(res, 429, { error: 'Too many lookups. Try again in a minute.' });
-      const address = (url.searchParams.get('address') || '').trim();
-      if (!address || address.length > 200) return send(res, 400, { error: 'Enter a full street address.' });
-      const r = await rentcast.lookupProperty(address);
-      if (!r.facts && !r.value && !r.rent) return send(res, 404, { error: "Couldn't find that address. Include city, state, and ZIP." });
-      if (r.facts && r.facts.latitude) r.usda = usda.classifyPoint(r.facts.longitude, r.facts.latitude);
-      return send(res, 200, r);
-    }
-    if (url.pathname === '/api/usda/check') {
-      if (rateLimited(ip, 'usda', 30)) return send(res, 429, { error: 'Too many requests. Try again in a minute.' });
-      const address = (url.searchParams.get('address') || '').trim();
-      if (!address || address.length > 200) return send(res, 400, { error: 'Provide ?address=' });
-      return send(res, 200, await usda.checkAddress(address));
-    }
-    // Back-compat for the USDA page.
-    if (url.pathname === '/api/check') {
-      const address = (url.searchParams.get('address') || '').trim();
-      if (!address) return send(res, 400, { error: 'Provide ?address=' });
-      if (rateLimited(ip, 'usda', 30)) return send(res, 429, { error: 'Too many requests. Try again in a minute.' });
-      return send(res, 200, await usda.checkAddress(address));
-    }
-    if (url.pathname === '/api/meta') return send(res, 200, usda.meta || {});
-    if (url.pathname === '/healthz') return send(res, 200, { ok: true });
-
-    let rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (rel === 'usda') rel = 'usda.html';
-    // Share the underwriting engine with the browser.
-    if (rel === 'underwrite.js') return send(res, 200, fs.readFileSync(path.join(__dirname, 'lib/underwrite.js')), MIME['.js']);
-    const file = path.normalize(path.join(PUBLIC_DIR, rel));
-    if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      return send(res, 404, 'Not found', 'text/plain');
-    }
-    return send(res, 200, fs.readFileSync(file), MIME[path.extname(file)] || 'application/octet-stream');
+    if (url.pathname === '/healthz') return send(res, 200, { ok: true, db: db.enabled() });
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return await admin(req, res, url);
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url, await context(req, res));
+    return serveStatic(req, res, url);
   } catch (err) {
+    if (err.status) return send(res, err.status, { error: err.message });
     console.error(err);
-    return send(res, 502, { error: 'Lookup failed. A data provider may be down; try again shortly.' });
+    return send(res, 502, { error: 'Something went wrong. A data provider may be down; try again shortly.' });
   }
 });
 
@@ -98,6 +319,12 @@ async function refreshIfStale() {
   else await usda.refresh();
   refreshIfStale();
   setInterval(refreshIfStale, 3600e3).unref();
+  try {
+    if (await db.init()) console.log('Database connected; accounts and lead capture enabled.');
+    else console.warn('DATABASE_URL not set: accounts, saved deals and lead capture are disabled.');
+  } catch (err) {
+    console.error('Database connection failed; continuing without accounts:', err.message);
+  }
   if (!process.env.RENTCAST_API_KEY) console.warn('RENTCAST_API_KEY not set: property lookups will fail.');
   server.listen(PORT, () => console.log(`RentIQ on http://localhost:${PORT}`));
 })();

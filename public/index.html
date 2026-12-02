@@ -50,8 +50,19 @@
   .hidden { display:none !important; }
   .err { color:var(--neg); margin:0 0 12px; }
   footer { margin-top:26px; font-size:.8rem; color:var(--muted); border-top:1px solid var(--line); padding-top:12px; }
+  .acct { margin-left:auto; display:flex; gap:10px; align-items:center; font-size:.9rem; }
+  .acct a, .linkbtn { color:var(--accent); cursor:pointer; background:none; border:0; padding:0; font:inherit; }
+  dialog { border:1px solid var(--line); border-radius:12px; padding:20px; background:var(--card); color:var(--ink); width:min(440px, calc(100vw - 32px)); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog h2 { margin-bottom:4px; } dialog form label { margin-top:10px; font-size:.85rem; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  .consent { display:flex !important; gap:8px; align-items:flex-start; margin-top:12px; font-size:.75rem; color:var(--muted); }
+  .consent input { margin-top:2px; flex:none; width:auto !important; display:inline !important; }
+  .fin { width:100%; margin-top:12px; }
+  .dealrow { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:.9rem; }
+  .dealrow small { color:var(--muted); }
   .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-  @media print { form.search, .actions, button { display:none !important; } body { background:#fff; } .card { break-inside: avoid; } }
+  @media print { form.search, .actions, button, .acct, #myDeals, #freeLeft, dialog { display:none !important; } body { background:#fff; } .card { break-inside: avoid; } }
 </style>
 </head>
 <body>
@@ -59,6 +70,7 @@
   <header>
     <h1>Rent<span>IQ</span></h1>
     <span class="tag">Long-term, short-term, and co-living underwriting for one property</span>
+    <div class="acct" id="acct"></div>
   </header>
 
   <form class="search" id="search">
@@ -67,6 +79,11 @@
     <button type="button" class="ghost" id="manual">Enter manually</button>
   </form>
   <p class="err hidden" id="err"></p>
+  <p class="hint" id="freeLeft"></p>
+
+  <section id="myDeals" class="card hidden" style="margin-bottom:14px">
+    <h2>My saved deals</h2><div id="dealList"></div>
+  </section>
 
   <section id="app" class="hidden">
     <div class="grid g-top">
@@ -85,22 +102,55 @@
     </div>
 
     <div class="grid g-3" style="margin-top:14px">
-      <div class="card" data-s="ltr"><h2>Long-term rental</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul></div>
-      <div class="card" data-s="str"><h2>Short-term rental</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul></div>
-      <div class="card" data-s="coliving"><h2>Co-living / rent by the room</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul></div>
+      <div class="card" data-s="ltr"><h2>Long-term rental</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul><button type="button" class="ghost fin">Talk to a loan officer about financing this</button></div>
+      <div class="card" data-s="str"><h2>Short-term rental</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul><button type="button" class="ghost fin">Talk to a loan officer about financing this</button></div>
+      <div class="card" data-s="coliving"><h2>Co-living / rent by the room</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul><button type="button" class="ghost fin">Talk to a loan officer about financing this</button></div>
     </div>
 
     <div class="actions">
-      <button type="button" onclick="window.print()">Print / save as PDF</button>
+      <button type="button" id="save">Save deal</button>
+      <button type="button" class="ghost" id="print">Print / save as PDF</button>
       <button type="button" class="ghost" id="reset">Reset assumptions</button>
     </div>
   </section>
 
   <footer>
     <p><strong>Estimates only.</strong> Property data and long-term rent and value estimates come from RentCast. Short-term and co-living figures are based on the numbers you enter. This is not an appraisal, a loan approval, or a commitment to lend. Lender DSCR results are illustrations; each lender sets its own rules for qualifying income. Check zoning, HOA, and local rental rules before buying.</p>
-    <p id="brand"><!-- Name, company, NMLS #, Equal Housing Opportunity (compliance-approved) --></p>
+    <p id="brand"></p>
   </footer>
 </main>
+
+<dialog id="signupDlg">
+  <form id="signupForm" method="dialog">
+    <h2>Create your free RentIQ account</h2>
+    <p class="hint" id="signupWhy">Save deals, print reports, and keep analyzing properties.</p>
+    <label>Name<input name="name" autocomplete="name" required maxlength="100"></label>
+    <label>Email<input name="email" type="email" autocomplete="email" required maxlength="200"></label>
+    <label>Phone (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="20"></label>
+    <label class="consent"><input type="checkbox" name="contactConsent"><span id="consentText"></span></label>
+    <p class="err hidden" id="signupErr" style="margin:10px 0 0"></p>
+    <div class="row"><button type="button" class="ghost" data-close>Cancel</button><button type="submit">Continue</button></div>
+    <p class="hint" id="privacyLink" style="margin-top:10px"></p>
+  </form>
+</dialog>
+
+<dialog id="finDlg">
+  <form id="finForm" method="dialog">
+    <h2>Talk about financing this deal</h2>
+    <p class="hint" id="finWhat"></p>
+    <label>Investing experience
+      <select name="experience"><option value="">Select</option><option>First investment property</option><option>1-4 properties</option><option>5-10 properties</option><option>10+ properties</option></select></label>
+    <label>Timeline
+      <select name="timeline"><option value="">Select</option><option>Under contract</option><option>Making offers now</option><option>Within 3 months</option><option>Just researching</option></select></label>
+    <label>Already have financing lined up?
+      <select name="preapproved"><option value="">Select</option><option>No</option><option>Yes, but open to options</option><option>Yes</option></select></label>
+    <label>Best time to reach you<input name="bestTime" maxlength="50" placeholder="e.g. weekday mornings"></label>
+    <label>Anything else?<input name="notes" maxlength="1000"></label>
+    <p class="err hidden" id="finErr" style="margin:10px 0 0"></p>
+    <div class="row"><button type="button" class="ghost" data-close>Cancel</button><button type="submit">Send to loan officer</button></div>
+  </form>
+</dialog>
+
 
 <script src="/underwrite.js"></script>
 <script>
@@ -244,29 +294,179 @@ function startAnalysis(p) {
   $('#app').classList.remove('hidden');
 }
 
+// ---------- accounts, saved deals, lead capture ----------
+let me = { accountsEnabled: false, lead: null, freeLookupsLeft: null };
+let currentDealId = null;
+
+async function api(path, opts = {}) {
+  let code = ''; try { code = localStorage.getItem('rentiq_code') || ''; } catch (_) {}
+  const headers = { 'X-Access-Code': code, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) };
+  const res = await fetch(path, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  let body = {}; try { body = await res.json(); } catch (_) {}
+  return { res, body };
+}
+
+async function refreshMe() {
+  const { res, body } = await api('/api/me');
+  if (res.ok) me = body;
+  $('#consentText').textContent = me.consentText || '';
+  // footerHtml comes from server config (compliance-approved text), not from users.
+  $('#brand').innerHTML = me.footerHtml || '';
+  $('#privacyLink').innerHTML = me.privacyPolicyUrl ? `<a href="${esc(me.privacyPolicyUrl)}" target="_blank" rel="noopener">Privacy policy</a>` : '';
+  const acct = $('#acct');
+  if (!me.accountsEnabled) acct.innerHTML = '';
+  else if (me.lead) acct.innerHTML = `<span>${esc(me.lead.name)}</span><button class="linkbtn" id="myDealsBtn">My deals</button><button class="linkbtn" id="logoutBtn">Log out</button>`;
+  else acct.innerHTML = `<button class="linkbtn" id="signinBtn">Create free account</button>`;
+  $('#freeLeft').textContent = me.freeLookupsLeft != null
+    ? (me.freeLookupsLeft > 0 ? `${me.freeLookupsLeft} free ${me.freeLookupsLeft === 1 ? 'lookup' : 'lookups'} left. Create a free account for more.` : 'Create a free account to keep analyzing properties.')
+    : '';
+}
+
+document.addEventListener('click', async (e) => {
+  const t = e.target;
+  if (t.id === 'signinBtn') ensureSignedIn('Create a free account to save deals and print reports.');
+  if (t.id === 'logoutBtn') { await api('/api/logout', { method: 'POST' }); $('#myDeals').classList.add('hidden'); await refreshMe(); }
+  if (t.id === 'myDealsBtn') showDeals();
+  if (t.matches('[data-close]')) t.closest('dialog').close('cancel');
+  if (t.matches('.fin')) requestFinancing(t.closest('[data-s]').dataset.s);
+  if (t.matches('[data-open-deal]')) openDeal(Number(t.dataset.openDeal));
+  if (t.matches('[data-del-deal]')) { if (confirm('Delete this saved deal?')) { await api('/api/deals/' + t.dataset.delDeal, { method: 'DELETE' }); showDeals(); } }
+});
+
+// Resolves true once the visitor has an account (shows the signup dialog if needed).
+function ensureSignedIn(reason) {
+  if (me.lead) return Promise.resolve(true);
+  if (!me.accountsEnabled) { alert('Accounts are not available yet.'); return Promise.resolve(false); }
+  const dlg = $('#signupDlg');
+  $('#signupWhy').textContent = reason || 'Save deals, print reports, and keep analyzing properties.';
+  $('#signupErr').classList.add('hidden');
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise((resolve) => {
+    const form = $('#signupForm');
+    const onSubmit = async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const { res, body } = await api('/api/signup', { method: 'POST', body: {
+        name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone'),
+        contactConsent: fd.get('contactConsent') === 'on', source: 'gate' } });
+      if (!res.ok) { $('#signupErr').textContent = body.error || 'Could not create account.'; $('#signupErr').classList.remove('hidden'); return; }
+      form.removeEventListener('submit', onSubmit); dlg.close('ok'); await refreshMe(); resolve(true);
+    };
+    form.addEventListener('submit', onSubmit);
+    dlg.addEventListener('close', () => { form.removeEventListener('submit', onSubmit); if (dlg.returnValue !== 'ok') resolve(false); }, { once: true });
+  });
+}
+
+function dealSnapshot() {
+  const r = RentIQ.analyze(deal);
+  // A strategy with no income entered has no meaningful results; store nulls instead of a big negative number.
+  const pick = (x) => x.grossMo > 0
+    ? { cashFlowMo: x.cashFlowMo, cashOnCashPct: x.cashOnCashPct, capRatePct: x.capRatePct, lenderDscr: x.lenderDscr, grossMo: x.grossMo }
+    : { cashFlowMo: null, cashOnCashPct: null, capRatePct: null, lenderDscr: null, grossMo: 0 };
+  return {
+    id: currentDealId,
+    address: (property && property.facts && property.facts.formattedAddress) || (property && property.address) || $('#propTitle').textContent,
+    inputs: deal, property, summary: { price: deal.price, ltr: pick(r.ltr), str: pick(r.str), coliving: pick(r.coliving) },
+  };
+}
+
+async function saveDeal() {
+  if (!(await ensureSignedIn('Create a free account to save this deal.'))) return false;
+  const { res, body } = await api('/api/deals', { method: 'POST', body: dealSnapshot() });
+  if (!res.ok) { alert(body.error || 'Could not save.'); return false; }
+  currentDealId = body.id;
+  $('#save').textContent = 'Saved ✓'; setTimeout(() => { $('#save').textContent = 'Save deal'; }, 1500);
+  if (!$('#myDeals').classList.contains('hidden')) showDeals();
+  return true;
+}
+
+async function showDeals() {
+  const { res, body } = await api('/api/deals');
+  if (!res.ok) return;
+  $('#myDeals').classList.remove('hidden');
+  $('#dealList').innerHTML = body.deals.length ? body.deals.map((d) => {
+    const s = d.summary || {};
+    const cf = (x) => x && x.cashFlowMo != null ? money(x.cashFlowMo) + '/mo' : '—';
+    return `<div class="dealrow"><div><b>${esc(d.address || 'Untitled')}</b><br><small>LTR ${cf(s.ltr)} · STR ${cf(s.str)} · Co-living ${cf(s.coliving)} · saved ${new Date(d.updated_at).toLocaleDateString()}</small></div>
+      <div><button class="linkbtn" data-open-deal="${d.id}">Open</button> · <button class="linkbtn" data-del-deal="${d.id}">Delete</button></div></div>`;
+  }).join('') : '<p class="hint">No saved deals yet.</p>';
+}
+
+async function openDeal(id) {
+  const { res, body } = await api('/api/deals/' + id);
+  if (!res.ok) return;
+  startAnalysis(body.property || null);
+  deal = Object.assign(clone(RentIQ.DEFAULTS), body.inputs);
+  baseline = clone(deal); currentDealId = body.id; taxEstimated = false;
+  $('#propTitle').textContent = body.address || $('#propTitle').textContent;
+  $('#priceWarn').classList.add('hidden');
+  renderInputs(); renderResults();
+  window.scrollTo({ top: $('#app').offsetTop - 10, behavior: 'smooth' });
+}
+
+const STRATEGY_NAMES = { ltr: 'long-term rental', str: 'short-term rental', coliving: 'co-living' };
+async function requestFinancing(strategy) {
+  if (!(await ensureSignedIn('Create a free account so a loan officer can follow up about this deal.'))) return;
+  const snap = dealSnapshot();
+  $('#finWhat').textContent = `${snap.address} · ${STRATEGY_NAMES[strategy]}`;
+  $('#finErr').classList.add('hidden');
+  const dlg = $('#finDlg'); dlg.showModal();
+  const form = $('#finForm');
+  const onSubmit = async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    const { res, body } = await api('/api/finance', { method: 'POST', body: {
+      strategy, dealId: currentDealId, deal: currentDealId ? null : snap,
+      experience: fd.get('experience'), timeline: fd.get('timeline'), preapproved: fd.get('preapproved'),
+      bestTime: fd.get('bestTime'), notes: fd.get('notes') } });
+    if (!res.ok) { $('#finErr').textContent = body.error || 'Could not send.'; $('#finErr').classList.remove('hidden'); return; }
+    currentDealId = body.dealId || currentDealId;
+    form.removeEventListener('submit', onSubmit); dlg.close('ok'); form.reset();
+    alert('Sent. A loan officer will follow up using the contact details on your account.');
+  };
+  form.addEventListener('submit', onSubmit);
+  dlg.addEventListener('close', () => form.removeEventListener('submit', onSubmit), { once: true });
+}
+
+$('#save').addEventListener('click', saveDeal);
+$('#print').addEventListener('click', async () => { if (await ensureSignedIn('Create a free account to print or save this report as a PDF.')) window.print(); });
+
+async function lookup(address) {
+  const url = '/api/property?address=' + encodeURIComponent(address);
+  let { res, body } = await api(url);
+  if (res.status === 401 && body.error === 'access_code_required') {
+    const code = (prompt('Enter your RentIQ access code') || '').trim();
+    try { localStorage.setItem('rentiq_code', code); } catch (_) {}
+    ({ res, body } = await api(url));
+    if (res.status === 401 && body.error === 'access_code_required') throw new Error('That access code is not valid.');
+  }
+  if (res.status === 401 && body.error === 'signup_required') {
+    if (!(await ensureSignedIn("You've used your free lookups. Create a free account to keep analyzing properties."))) {
+      throw new Error('Create a free account to keep analyzing properties.');
+    }
+    ({ res, body } = await api(url));
+  }
+  if (!res.ok) throw new Error(body.error || 'Lookup failed');
+  return body;
+}
+
 $('#search').addEventListener('submit', async (e) => {
   e.preventDefault();
   const address = $('#addr').value.trim(); if (!address) return;
   $('#go').disabled = true; $('#go').textContent = 'Analyzing…'; $('#err').classList.add('hidden');
   try {
-    let code = ''; try { code = localStorage.getItem('rentiq_code') || ''; } catch (_) {}
-    let res = await fetch('/api/property?address=' + encodeURIComponent(address), { headers: { 'X-Access-Code': code } });
-    let body = await res.json();
-    if (res.status === 401 && body.error === 'access_code_required') {
-      code = (prompt('Enter your RentIQ access code') || '').trim();
-      try { localStorage.setItem('rentiq_code', code); } catch (_) {}
-      res = await fetch('/api/property?address=' + encodeURIComponent(address), { headers: { 'X-Access-Code': code } });
-      body = await res.json();
-      if (res.status === 401) throw new Error('That access code is not valid.');
-    }
-    if (!res.ok) throw new Error(body.error || 'Lookup failed');
-    startAnalysis(body);
+    const p = await lookup(address);
+    currentDealId = null;
+    startAnalysis(p);
+    refreshMe();
   } catch (err) {
     $('#err').textContent = err.message; $('#err').classList.remove('hidden');
   } finally { $('#go').disabled = false; $('#go').textContent = 'Analyze'; }
 });
-$('#manual').addEventListener('click', () => startAnalysis(null));
+$('#manual').addEventListener('click', () => { currentDealId = null; startAnalysis(null); });
 $('#reset').addEventListener('click', () => { deal = clone(baseline); renderInputs(); renderResults(); });
+refreshMe();
 </script>
 </body>
 </html>

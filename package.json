@@ -12,5 +12,8 @@
     "verify": "node scripts/verify.js 400",
     "batch": "node scripts/batch.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

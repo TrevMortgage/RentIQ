@@ -11,6 +11,12 @@ side by side, with cash flow, cash-on-cash, cap rate, and lender-style DSCR.
 - **Co-living**: user assumptions (no public PadSplit data feed).
 - **USDA eligible-area checker**: `/usda` (see `lib/checker.js`, `scripts/verify.js`).
 
+## Accounts & lead capture (needs `DATABASE_URL`)
+- First lookups are free (`FREE_LOOKUPS`, default 3); saving, printing, more lookups, and "Talk to a loan officer" require a free account (name, email, optional phone).
+- Call/text consent is a separate, optional, unchecked box. The exact consent text shown is stored with the lead. Text lives in `config/compliance.js` (placeholders until compliance approves).
+- Leads: `/admin` (user `admin`, password `ADMIN_PASSWORD`), CSV export, and optional `LEAD_WEBHOOK_URL` (Google Sheets script in `docs/google-sheets-leads.gs`).
+- The app never shows a rate: rate and points are blank until the user enters their own.
+
 ## Run
 ```bash
 RENTCAST_API_KEY=... npm start     # http://localhost:3000   (Node 18+, no dependencies)

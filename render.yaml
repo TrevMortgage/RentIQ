@@ -14,5 +14,13 @@ services:
         value: "22"
       - key: RENTCAST_API_KEY
         sync: false
-      - key: ACCESS_CODE
+      - key: ACCESS_CODE          # pre-launch lock; remove to open lookups to the public
         sync: false
+      - key: DATABASE_URL         # Render Postgres "Internal Database URL"; enables accounts + lead capture
+        sync: false
+      - key: ADMIN_PASSWORD       # 12+ chars; admin page at /admin (user: admin)
+        sync: false
+      - key: LEAD_WEBHOOK_URL     # optional: Google Sheets Apps Script URL (see docs/google-sheets-leads.gs)
+        sync: false
+      - key: FREE_LOOKUPS
+        value: "3"
