@@ -3,126 +3,255 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>USDA Area Checker</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<title>RentIQ</title>
 <style>
-  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#66655f; --line:#e2e1dc;
-          --ok:#1f7a4d; --ok-bg:#e6f4ec; --no:#a23b2a; --no-bg:#f8e9e6; --warn:#8a5a00; --warn-bg:#fdf3dc; --accent:#1f4e79; }
+  :root { --bg:#f6f6f3; --card:#fff; --ink:#1b1b19; --muted:#6a6963; --line:#e3e2dc; --accent:#1f4e79; --accent-ink:#fff;
+          --pos:#1f7a4d; --neg:#a23b2a; --warn-bg:#fdf3dc; --warn:#7a5200; --chip:#eef2f6; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-          --bg:#151514; --card:#1f1f1d; --ink:#ecebe6; --muted:#a3a29b; --line:#33332f;
-          --ok:#6fd39f; --ok-bg:#15301f; --no:#f08f7d; --no-bg:#3a1c16; --warn:#f2c25b; --warn-bg:#3a2d10; --accent:#8ab8e6; } }
+          --bg:#141413; --card:#1e1e1c; --ink:#ecebe6; --muted:#a3a29b; --line:#34342f; --accent:#8ab8e6; --accent-ink:#0d1a26;
+          --pos:#6fd39f; --neg:#f08f7d; --warn-bg:#3a2d10; --warn:#f2c25b; --chip:#232a31; } }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
-  h1 { font-size:1.6rem; margin:0 0 4px; }
-  .sub { color:var(--muted); margin:0 0 20px; }
-  form { display:flex; gap:8px; flex-wrap:wrap; }
-  input { flex:1 1 280px; min-width:0; padding:12px 14px; font-size:1rem; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
-  button { padding:12px 20px; font-size:1rem; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
-  button:disabled { opacity:.6; }
-  .result { margin-top:20px; padding:16px; border-radius:10px; border:1px solid var(--line); background:var(--card); display:none; }
-  .result.show { display:block; }
-  .badge { display:inline-block; font-weight:600; padding:4px 10px; border-radius:999px; margin-bottom:8px; }
-  .eligible .badge { background:var(--ok-bg); color:var(--ok); }
-  .ineligible .badge { background:var(--no-bg); color:var(--no); }
-  .near_boundary .badge, .check_match .badge, .not_found .badge, .out_of_coverage .badge, .error .badge { background:var(--warn-bg); color:var(--warn); }
-  .result p { margin:6px 0; }
-  .muted { color:var(--muted); font-size:.9rem; }
-  a { color:var(--accent); }
-  #map { height:420px; margin-top:20px; border-radius:10px; border:1px solid var(--line); }
-  .legend { display:flex; gap:16px; flex-wrap:wrap; margin-top:8px; font-size:.9rem; color:var(--muted); }
-  .sw { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:6px; }
-  footer { margin-top:28px; font-size:.82rem; color:var(--muted); border-top:1px solid var(--line); padding-top:14px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:20px 16px 60px; }
+  header { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  h1 { font-size:1.7rem; margin:0; letter-spacing:-.02em; } h1 span { color:var(--accent); }
+  .tag { color:var(--muted); }
+  h2 { font-size:1.05rem; margin:0 0 10px; } h3 { font-size:.95rem; margin:14px 0 6px; color:var(--muted); font-weight:600; }
+  form.search { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  form.search input { flex:1 1 300px; min-width:0; padding:12px 14px; font-size:1rem; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+  button { padding:11px 18px; font-size:.95rem; border:0; border-radius:8px; background:var(--accent); color:var(--accent-ink); cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  button:disabled { opacity:.6; cursor:default; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .grid { display:grid; gap:14px; }
+  .g-top { grid-template-columns: 1.3fr 1fr; }
+  .g-3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 900px) { .g-top, .g-3 { grid-template-columns: 1fr; } }
+  .facts { display:grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr)); gap:8px 14px; margin:6px 0 4px; }
+  .fact b { display:block; font-size:1.02rem; } .fact small { color:var(--muted); }
+  .est { display:flex; gap:20px; flex-wrap:wrap; margin-top:10px; }
+  .est div b { font-size:1.35rem; display:block; } .est small { color:var(--muted); }
+  .fields { display:grid; grid-template-columns: 1fr 1fr; gap:8px 10px; }
+  label { display:block; font-size:.8rem; color:var(--muted); }
+  label input, label select { display:block; width:100%; margin-top:2px; padding:7px 8px; font-size:.92rem; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  label.check { display:flex; align-items:center; gap:6px; grid-column: span 2; }
+  label.check input { width:auto; margin:0; }
+  .kpis { display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin:6px 0 10px; }
+  .kpi { background:var(--chip); border-radius:8px; padding:8px 10px; }
+  .kpi small { color:var(--muted); display:block; font-size:.75rem; } .kpi b { font-size:1.15rem; font-variant-numeric: tabular-nums; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; font-variant-numeric: tabular-nums; }
+  td { padding:3px 0; border-bottom:1px solid var(--line); } td:last-child { text-align:right; }
+  tr.total td { font-weight:600; border-bottom:0; }
+  .note { font-size:.8rem; color:var(--muted); margin:4px 0 0; padding-left:14px; } .note li { margin-bottom:3px; }
+  .hint { font-size:.8rem; color:var(--muted); margin:0 0 8px; }
+  .warn { background:var(--warn-bg); color:var(--warn); padding:8px 10px; border-radius:8px; font-size:.85rem; margin-top:10px; }
+  details { margin-top:8px; } summary { cursor:pointer; color:var(--accent); font-size:.88rem; }
+  .hidden { display:none !important; }
+  .err { color:var(--neg); margin:0 0 12px; }
+  footer { margin-top:26px; font-size:.8rem; color:var(--muted); border-top:1px solid var(--line); padding-top:12px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  @media print { form.search, .actions, button { display:none !important; } body { background:#fff; } .card { break-inside: avoid; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>USDA Area Checker</h1>
-  <p class="sub">See whether a North Carolina address falls in a USDA Rural Development eligible area.</p>
+  <header>
+    <h1>Rent<span>IQ</span></h1>
+    <span class="tag">Long-term, short-term, and co-living underwriting for one property</span>
+  </header>
 
-  <form id="f">
-    <input id="addr" name="address" autocomplete="street-address" placeholder="123 Main St, Mooresville, NC 28115" required>
-    <button id="go" type="submit">Check address</button>
+  <form class="search" id="search">
+    <input id="addr" autocomplete="street-address" placeholder="Property address, e.g. 269 Johnson Dairy Rd, Mooresville, NC 28115" required>
+    <button id="go" type="submit">Analyze</button>
+    <button type="button" class="ghost" id="manual">Enter manually</button>
   </form>
+  <p class="err hidden" id="err"></p>
 
-  <section id="result" class="result" aria-live="polite"></section>
+  <section id="app" class="hidden">
+    <div class="grid g-top">
+      <div class="card" id="propCard">
+        <h2 id="propTitle">Property</h2>
+        <div class="facts" id="facts"></div>
+        <div class="est" id="estimates"></div>
+        <details id="compsBox"><summary>Show comparables</summary><div id="comps"></div></details>
+      </div>
+      <div class="card">
+        <h2>Purchase &amp; financing</h2>
+        <div class="fields" id="dealFields"></div>
+        <div class="warn" id="priceWarn">Price defaults to RentCast's value estimate. Enter the actual asking or offer price. Automated estimates miss land, condition, and upgrades.</div>
+      </div>
+    </div>
 
-  <div id="map" role="region" aria-label="Map of USDA ineligible areas"></div>
-  <div class="legend">
-    <span><span class="sw" style="background:rgba(214,92,70,.45)"></span>Shaded: <strong>not</strong> USDA-eligible</span>
-    <span><span class="sw" style="background:transparent;border:1px solid var(--muted)"></span>Unshaded: USDA-eligible area</span>
-  </div>
+    <div class="grid g-3" style="margin-top:14px">
+      <div class="card" data-s="ltr"><h2>Long-term rental</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul></div>
+      <div class="card" data-s="str"><h2>Short-term rental</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul></div>
+      <div class="card" data-s="coliving"><h2>Co-living / rent by the room</h2><div class="kpis"></div><div class="fields"></div><h3>Monthly breakdown</h3><table></table><ul class="note"></ul></div>
+    </div>
+
+    <div class="actions">
+      <button type="button" onclick="window.print()">Print / save as PDF</button>
+      <button type="button" class="ghost" id="reset">Reset assumptions</button>
+    </div>
+  </section>
 
   <footer>
-    <p><strong>Property location only.</strong> This tool checks whether a property is in a USDA-eligible area. It is not a loan approval or pre-qualification. USDA loans also depend on household income, credit, and property requirements. USDA's official map decides eligibility: always confirm on the <a href="https://eligibility.sc.egov.usda.gov/eligibility/welcomeAction.do?pageAction=sfp" target="_blank" rel="noopener">USDA eligibility site</a>.</p>
-    <p id="dataAge"></p>
-    <p id="brand"><!-- Your name, company, NMLS #, Equal Housing Opportunity statement go here (have compliance approve). --></p>
+    <p><strong>Estimates only.</strong> Property data and long-term rent and value estimates come from RentCast. Short-term and co-living figures are based on the numbers you enter. This is not an appraisal, a loan approval, or a commitment to lend. Lender DSCR results are illustrations; each lender sets its own rules for qualifying income. Check zoning, HOA, and local rental rules before buying.</p>
+    <p id="brand"><!-- Name, company, NMLS #, Equal Housing Opportunity (compliance-approved) --></p>
   </footer>
 </main>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
+<script src="/underwrite.js"></script>
 <script>
-const USDA = 'https://rdgdwe.sc.egov.usda.gov/arcgis/rest/services/Eligibility/Eligibility/MapServer';
-// The map is a nice-to-have: if the map libraries fail to load, the checker must still work.
-let map = null, marker;
-try {
-  map = L.map('map').setView([35.5, -79.4], 7);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
-  // Live overlay straight from USDA's map service (layer 4 = SFH/MFH ineligible areas).
-  L.esri.dynamicMapLayer({ url: USDA, layers: [4], opacity: 0.55 }).addTo(map);
-} catch (e) {
-  document.getElementById('map').textContent = 'Map unavailable right now. The address check still works.';
-}
-
-const $ = (id) => document.getElementById(id);
+const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : 'unknown';
+const money = (n, d = 0) => n == null || !isFinite(n) ? '—' : (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+const pctf = (n) => n == null || !isFinite(n) ? '—' : n.toFixed(1) + '%';
+const clone = (o) => JSON.parse(JSON.stringify(o));
 
-function render(r) {
-  const el = $('result');
-  el.className = 'result show ' + r.status;
-  let html = `<span class="badge">${esc(r.label)}</span>`;
-  if (r.matchedAddress) html += `<p>Matched address: <strong>${esc(r.matchedAddress)}</strong></p>`;
-  if (r.status === 'near_boundary') {
-    html += `<p>This address is about ${r.distanceToBoundaryM} m from a USDA boundary. Address locations are approximate, so it could be on either side.</p>`;
+// Field specs: [key, label, type]. type: '$', '%', 'n', 'bool'
+const DEAL_FIELDS = [
+  ['price', 'Purchase price', '$'], ['rehab', 'Rehab budget', '$'],
+  ['downPct', 'Down payment %', '%'], ['ratePct', 'Interest rate %', '%'],
+  ['termYears', 'Term (years)', 'n'], ['pointsPct', 'Points %', '%'],
+  ['closingCostPct', 'Closing costs %', '%'], ['taxesYr', 'Property taxes / yr', '$'],
+  ['insuranceYr', 'Insurance / yr', '$'], ['hoaMo', 'HOA / mo', '$'],
+  ['interestOnly', 'Interest-only loan', 'bool'],
+];
+const S_FIELDS = {
+  ltr: [['rentMo', 'Rent / mo', '$'], ['vacancyPct', 'Vacancy %', '%'], ['mgmtPct', 'Management %', '%'],
+        ['maintenancePct', 'Maintenance %', '%'], ['capexPct', 'CapEx reserve %', '%'], ['utilitiesMo', 'Owner-paid utilities / mo', '$']],
+  str: [['grossRevenueYr', 'Gross revenue / yr', '$'], ['platformFeePct', 'Platform fee %', '%'], ['mgmtPct', 'Management %', '%'],
+        ['cleaningYr', 'Cleaning cost / yr', '$'], ['utilitiesMo', 'Utilities + internet / mo', '$'], ['suppliesPct', 'Supplies %', '%'],
+        ['maintenancePct', 'Maintenance %', '%'], ['capexPct', 'CapEx reserve %', '%'], ['extraInsuranceYr', 'Extra STR insurance / yr', '$'],
+        ['permitsYr', 'Permits & licenses / yr', '$'], ['furnishing', 'Furnishing (one-time)', '$'], ['lenderHaircutPct', 'Lender counts % of revenue', '%']],
+  coliving: [['rooms', 'Rentable rooms', 'n'], ['rentPerRoomMo', 'Rent per room / mo', '$'], ['occupancyPct', 'Occupancy %', '%'],
+        ['platformFeePct', 'Platform fee %', '%'], ['mgmtPct', 'Management %', '%'], ['utilitiesMo', 'Utilities + internet / mo', '$'],
+        ['cleaningMo', 'Cleaning & supplies / mo', '$'], ['maintenancePct', 'Maintenance %', '%'], ['capexPct', 'CapEx reserve %', '%'],
+        ['furnishing', 'Furnishing (one-time)', '$'], ['conversionCost', 'Conversion cost (one-time)', '$'],
+        ['lenderUsesRoomIncome', 'Lender counts room income', 'bool'], ['lenderHaircutPct', 'Lender counts % of room income', '%']],
+};
+const LINE_LABELS = { taxes:'Property taxes', insurance:'Insurance', hoa:'HOA', management:'Management', maintenance:'Maintenance',
+  capex:'CapEx reserve', utilities:'Utilities', extraStrInsurance:'Extra STR insurance', platformFees:'Platform fees', platformFee:'Platform fee',
+  cleaning:'Cleaning', utilitiesAndInternet:'Utilities + internet', supplies:'Supplies', licensesAndTaxes:'Permits & licenses',
+  cleaningAndSupplies:'Cleaning & supplies' };
+
+let deal = null, baseline = null, property = null, taxEstimated = false;
+
+function fieldHtml(key, label, type, val, scope) {
+  if (type === 'bool') return `<label class="check"><input type="checkbox" data-scope="${scope}" data-key="${key}" ${val ? 'checked' : ''}> ${esc(label)}</label>`;
+  return `<label>${esc(label)}<input type="number" inputmode="decimal" step="any" data-scope="${scope}" data-key="${key}" value="${val ?? ''}"></label>`;
+}
+
+function renderInputs() {
+  $('#dealFields').innerHTML = DEAL_FIELDS.map(([k, l, t]) => fieldHtml(k, l, t, deal[k], 'deal')).join('');
+  for (const s of ['ltr', 'str', 'coliving']) {
+    $(`[data-s="${s}"] .fields`).innerHTML = S_FIELDS[s].map(([k, l, t]) => fieldHtml(k, l, t, deal[s][k], s)).join('');
   }
-  if (r.status === 'eligible' || r.status === 'ineligible') {
-    html += `<p class="muted">${r.distanceToBoundaryM == null ? 'More than 2 km' : 'About ' + r.distanceToBoundaryM + ' m'} from the nearest USDA boundary.</p>`;
-  }
-  if (r.matchedAddress) html += `<p class="muted">Wrong address? Add the city and ZIP code and try again.</p>`;
-  if (r.usdaLookupUrl) html += `<p><a href="${esc(r.usdaLookupUrl)}" target="_blank" rel="noopener">Confirm on the official USDA site →</a></p>`;
-  el.innerHTML = html;
-  if (map && r.lat && r.lon) {
-    if (marker) marker.remove();
-    marker = L.marker([r.lat, r.lon]).addTo(map).bindPopup(esc(r.matchedAddress || '')).openPopup();
-    map.setView([r.lat, r.lon], 14);
+  if (!$('#str-hint')) {
+    $('[data-s="str"] .fields').insertAdjacentHTML('beforebegin',
+      '<p class="hint" id="str-hint">Enter projected annual revenue from your own research (for example AirDNA Rentalizer, PriceLabs, or local comps).</p>');
   }
 }
 
-$('f').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const address = $('addr').value.trim();
-  if (!address) return;
-  $('go').disabled = true; $('go').textContent = 'Checking…';
-  try {
-    const res = await fetch('/api/check?address=' + encodeURIComponent(address));
-    const r = await res.json();
-    if (!res.ok) throw new Error(r.error || 'Lookup failed');
-    render(r);
-  } catch (err) {
-    render({ status: 'error', label: err.message });
-  } finally {
-    $('go').disabled = false; $('go').textContent = 'Check address';
+function kpi(label, value, cls = '') { return `<div class="kpi"><small>${label}</small><b class="${cls}">${value}</b></div>`; }
+
+function renderResults() {
+  const r = RentIQ.analyze(deal);
+  for (const s of ['ltr', 'str', 'coliving']) {
+    const x = r[s], card = $(`[data-s="${s}"]`);
+    const empty = x.grossMo <= 0;
+    const dscrCls = x.lenderDscr == null ? '' : x.lenderDscr >= 1.2 ? 'pos' : x.lenderDscr < 1 ? 'neg' : '';
+    card.querySelector('.kpis').innerHTML = empty
+      ? `<div class="kpi" style="grid-column:span 2"><small>Needs income</small><b>${s === 'str' ? 'Enter projected annual revenue' : 'Enter rent'}</b></div>`
+      : kpi('Cash flow / mo', money(x.cashFlowMo), x.cashFlowMo >= 0 ? 'pos' : 'neg') +
+        kpi('Cash-on-cash', pctf(x.cashOnCashPct), x.cashOnCashPct >= 0 ? 'pos' : 'neg') +
+        kpi('Cap rate', pctf(x.capRatePct)) +
+        kpi('Lender DSCR', x.lenderDscr == null ? '—' : x.lenderDscr.toFixed(2), dscrCls) +
+        kpi('Cash invested', money(x.totalCashInvested)) +
+        kpi('NOI / yr', money(x.noiMo * 12));
+    const rows = [['Gross income', x.grossMo]];
+    if (x.vacancyMo) rows.push(['Vacancy', -x.vacancyMo]);
+    for (const [k, v] of Object.entries(x.expenseLines)) if (v) rows.push([LINE_LABELS[k] || k, -v]);
+    rows.push(['Net operating income', x.noiMo, 'total'], ['Principal & interest', -x.debtServiceMo], ['Cash flow', x.cashFlowMo, 'total']);
+    card.querySelector('table').innerHTML = rows.map(([l, v, c]) => `<tr class="${c || ''}"><td>${esc(l)}</td><td>${money(v)}</td></tr>`).join('');
+    card.querySelector('.note').innerHTML = x.notes.map((n) => `<li>${esc(n)}</li>`).join('') +
+      `<li>PITIA used for DSCR: ${money(x.pitiaMo)}/mo; qualifying income: ${money(x.qualifyingIncomeMo)}/mo.</li>`;
   }
+}
+
+document.addEventListener('input', (e) => {
+  const el = e.target; if (!el.dataset || !el.dataset.key) return;
+  const v = el.type === 'checkbox' ? el.checked : (el.value === '' ? null : Number(el.value));
+  if (el.dataset.scope === 'deal') deal[el.dataset.key] = v; else deal[el.dataset.scope][el.dataset.key] = v;
+  if (el.dataset.key === 'price') {
+    $('#priceWarn').classList.add('hidden');
+    // Keep the placeholder tax estimate in step with price until the user enters real taxes.
+    if (taxEstimated && deal.price) { deal.taxesYr = Math.round(deal.price * 0.009); $('[data-key="taxesYr"]').value = deal.taxesYr; }
+  }
+  if (el.dataset.key === 'taxesYr') taxEstimated = false;
+  renderResults();
 });
 
-fetch('/api/meta').then((r) => r.json()).then((m) => {
-  if (m.fetchedAt) $('dataAge').textContent =
-    `USDA boundary data last downloaded ${fmtDate(m.fetchedAt)}. USDA's most recent boundary edit in this area is dated ${fmtDate(m.usdaLatestEditDate)}.`;
-}).catch(() => {});
+function compsTable(title, comps, isRent) {
+  if (!comps || !comps.length) return '';
+  return `<h3>${title}</h3><table>${comps.map((c) =>
+    `<tr><td>${esc(c.address)}<br><small style="color:var(--muted)">${c.bedrooms ?? '?'} bd / ${c.bathrooms ?? '?'} ba · ${c.squareFootage ? c.squareFootage.toLocaleString() + ' sf' : '? sf'} · ${c.distanceMi != null ? c.distanceMi.toFixed(2) + ' mi' : ''} · ${esc(c.status || '')}</small></td><td>${money(c.price)}${isRent ? '/mo' : ''}</td></tr>`).join('')}</table>`;
+}
+
+function startAnalysis(p) {
+  property = p;
+  const f = p && p.facts || {};
+  deal = clone(RentIQ.DEFAULTS);
+  deal.price = p && p.value ? p.value.estimate : null;
+  deal.hoaMo = f.hoaMo || 0;
+  // Taxes: county record if present; otherwise a rough 0.9% placeholder (verify on the county tax site).
+  taxEstimated = !(f.propertyTax && f.propertyTax.value);
+  deal.taxesYr = taxEstimated ? (deal.price ? Math.round(deal.price * 0.009) : 0) : f.propertyTax.value;
+  deal.ltr.rentMo = p && p.rent ? p.rent.estimate : null;
+  if (f.bedrooms) deal.coliving.rooms = f.bedrooms;
+  baseline = clone(deal);
+
+  $('#propTitle').textContent = f.formattedAddress || (p ? p.address : 'Manual analysis');
+  const fact = (label, v) => `<div class="fact"><b>${v ?? '—'}</b><small>${label}</small></div>`;
+  $('#facts').innerHTML = p ? [
+    fact('Type', esc(f.propertyType)), fact('Beds / baths', f.bedrooms != null ? `${f.bedrooms} / ${f.bathrooms ?? '?'}` : null),
+    fact('Living area', f.squareFootage ? f.squareFootage.toLocaleString() + ' sf' : null),
+    fact('Lot', f.lotSize ? (f.lotSize >= 43560 ? (f.lotSize / 43560).toFixed(2) + ' ac' : f.lotSize.toLocaleString() + ' sf') : null),
+    fact('Year built', f.yearBuilt), fact('County', esc(f.county)),
+    fact('Last sale', f.lastSalePrice ? `${money(f.lastSalePrice)} (${(f.lastSaleDate || '').slice(0, 4)})` : null),
+    fact('Taxes', f.propertyTax && f.propertyTax.value ? `${money(f.propertyTax.value)} (${f.propertyTax.year})` : 'not on record (est. 0.9%)'),
+  ].join('') : '<p class="note" style="padding:0">Manual mode: enter the numbers yourself.</p>';
+  $('#estimates').innerHTML = p ? [
+    p.value ? `<div><small>Value estimate</small><b>${money(p.value.estimate)}</b><small>${money(p.value.low)}–${money(p.value.high)}</small></div>` : '',
+    p.rent ? `<div><small>Long-term rent estimate</small><b>${money(p.rent.estimate)}/mo</b><small>${money(p.rent.low)}–${money(p.rent.high)}</small></div>` : '',
+  ].join('') : '';
+  $('#comps').innerHTML = p ? compsTable('Sale comparables', p.value && p.value.comps) + compsTable('Rent comparables', p.rent && p.rent.comps, true) : '';
+  $('#compsBox').classList.toggle('hidden', !p);
+  $('#priceWarn').classList.toggle('hidden', !(p && p.value));
+  if (f.lotSize && f.lotSize > 2 * 43560 && p.value) {
+    $('#priceWarn').textContent = `This lot is ${(f.lotSize / 43560).toFixed(1)} acres. Automated value estimates often ignore land, so enter the actual asking or offer price.`;
+  }
+  renderInputs();
+  renderResults();
+  $('#app').classList.remove('hidden');
+}
+
+$('#search').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const address = $('#addr').value.trim(); if (!address) return;
+  $('#go').disabled = true; $('#go').textContent = 'Analyzing…'; $('#err').classList.add('hidden');
+  try {
+    const res = await fetch('/api/property?address=' + encodeURIComponent(address));
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || 'Lookup failed');
+    startAnalysis(body);
+  } catch (err) {
+    $('#err').textContent = err.message; $('#err').classList.remove('hidden');
+  } finally { $('#go').disabled = false; $('#go').textContent = 'Analyze'; }
+});
+$('#manual').addEventListener('click', () => startAnalysis(null));
+$('#reset').addEventListener('click', () => { deal = clone(baseline); renderInputs(); renderResults(); });
 </script>
 </body>
 </html>

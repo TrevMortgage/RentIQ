@@ -1,0 +1,56 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const U = require('../lib/underwrite');
+
+const close = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
+
+test('monthly P&I matches standard amortization', () => {
+  // $200k, 6%, 30y => $1,199.10 (textbook value)
+  close(U.monthlyPI(200000, 6, 30), 1199.10);
+  close(U.monthlyPI(200000, 6, 30, true), 1000);
+  close(U.monthlyPI(120000, 0, 10), 1000);
+});
+
+const deal = {
+  price: 200000, downPct: 25, ratePct: 6, termYears: 30, pointsPct: 0, closingCostPct: 3, rehab: 10000,
+  taxesYr: 2400, insuranceYr: 1200, hoaMo: 0,
+  ltr: { rentMo: 1800, vacancyPct: 5, mgmtPct: 10, maintenancePct: 5, capexPct: 5 },
+  str: { grossRevenueYr: 36000, platformFeePct: 3, cleaningYr: 3600, utilitiesMo: 300, furnishing: 12000, lenderHaircutPct: 75 },
+  coliving: { rooms: 4, rentPerRoomMo: 700, occupancyPct: 90, platformFeePct: 12, utilitiesMo: 400 },
+};
+
+test('financing and lender DSCR (gross rent / PITIA)', () => {
+  const r = U.analyze(deal);
+  close(r.financing.loan, 150000);
+  const pi = U.monthlyPI(150000, 6, 30); // 899.33
+  close(r.financing.pitia, pi + 200 + 100);
+  close(r.financing.cashToClose, 50000 + 6000 + 10000);
+  close(r.ltr.lenderDscr, 1800 / (pi + 300), 1e-6);
+});
+
+test('long-term cash flow by hand', () => {
+  const r = U.analyze(deal).ltr;
+  // EGI 1710; opex: tax 200 + ins 100 + mgmt 180 + maint 90 + capex 90 = 660 ; NOI 1050
+  close(r.egiMo, 1710);
+  close(r.opexMo, 660);
+  close(r.noiMo, 1050);
+  close(r.cashFlowMo, 1050 - U.monthlyPI(150000, 6, 30));
+  close(r.capRatePct, (1050 * 12 * 100) / 210000);
+});
+
+test('short-term uses haircut for DSCR and adds furnishing to cash invested', () => {
+  const r = U.analyze(deal).str;
+  close(r.grossMo, 3000);
+  close(r.qualifyingIncomeMo, 2250);
+  close(r.totalCashInvested, 66000 + 12000);
+});
+
+test('co-living defaults DSCR to long-term market rent', () => {
+  const r = U.analyze(deal).coliving;
+  close(r.grossMo, 2800);
+  close(r.vacancyMo, 280);
+  close(r.qualifyingIncomeMo, 1800);
+  const r2 = U.analyze({ ...deal, coliving: { ...deal.coliving, lenderUsesRoomIncome: true, lenderHaircutPct: 75 } }).coliving;
+  close(r2.qualifyingIncomeMo, 2520 * 0.75);
+});

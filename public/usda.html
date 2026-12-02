@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USDA Area Checker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#66655f; --line:#e2e1dc;
+          --ok:#1f7a4d; --ok-bg:#e6f4ec; --no:#a23b2a; --no-bg:#f8e9e6; --warn:#8a5a00; --warn-bg:#fdf3dc; --accent:#1f4e79; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+          --bg:#151514; --card:#1f1f1d; --ink:#ecebe6; --muted:#a3a29b; --line:#33332f;
+          --ok:#6fd39f; --ok-bg:#15301f; --no:#f08f7d; --no-bg:#3a1c16; --warn:#f2c25b; --warn-bg:#3a2d10; --accent:#8ab8e6; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  input { flex:1 1 280px; min-width:0; padding:12px 14px; font-size:1rem; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+  button { padding:12px 20px; font-size:1rem; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.6; }
+  .result { margin-top:20px; padding:16px; border-radius:10px; border:1px solid var(--line); background:var(--card); display:none; }
+  .result.show { display:block; }
+  .badge { display:inline-block; font-weight:600; padding:4px 10px; border-radius:999px; margin-bottom:8px; }
+  .eligible .badge { background:var(--ok-bg); color:var(--ok); }
+  .ineligible .badge { background:var(--no-bg); color:var(--no); }
+  .near_boundary .badge, .check_match .badge, .not_found .badge, .out_of_coverage .badge, .error .badge { background:var(--warn-bg); color:var(--warn); }
+  .result p { margin:6px 0; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  a { color:var(--accent); }
+  #map { height:420px; margin-top:20px; border-radius:10px; border:1px solid var(--line); }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; margin-top:8px; font-size:.9rem; color:var(--muted); }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:6px; }
+  footer { margin-top:28px; font-size:.82rem; color:var(--muted); border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>USDA Area Checker</h1>
+  <p class="sub">See whether a North Carolina address falls in a USDA Rural Development eligible area.</p>
+
+  <form id="f">
+    <input id="addr" name="address" autocomplete="street-address" placeholder="123 Main St, Mooresville, NC 28115" required>
+    <button id="go" type="submit">Check address</button>
+  </form>
+
+  <section id="result" class="result" aria-live="polite"></section>
+
+  <div id="map" role="region" aria-label="Map of USDA ineligible areas"></div>
+  <div class="legend">
+    <span><span class="sw" style="background:rgba(214,92,70,.45)"></span>Shaded: <strong>not</strong> USDA-eligible</span>
+    <span><span class="sw" style="background:transparent;border:1px solid var(--muted)"></span>Unshaded: USDA-eligible area</span>
+  </div>
+
+  <footer>
+    <p><strong>Property location only.</strong> This tool checks whether a property is in a USDA-eligible area. It is not a loan approval or pre-qualification. USDA loans also depend on household income, credit, and property requirements. USDA's official map decides eligibility: always confirm on the <a href="https://eligibility.sc.egov.usda.gov/eligibility/welcomeAction.do?pageAction=sfp" target="_blank" rel="noopener">USDA eligibility site</a>.</p>
+    <p id="dataAge"></p>
+    <p id="brand"><!-- Your name, company, NMLS #, Equal Housing Opportunity statement go here (have compliance approve). --></p>
+  </footer>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
+<script>
+const USDA = 'https://rdgdwe.sc.egov.usda.gov/arcgis/rest/services/Eligibility/Eligibility/MapServer';
+// The map is a nice-to-have: if the map libraries fail to load, the checker must still work.
+let map = null, marker;
+try {
+  map = L.map('map').setView([35.5, -79.4], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+  // Live overlay straight from USDA's map service (layer 4 = SFH/MFH ineligible areas).
+  L.esri.dynamicMapLayer({ url: USDA, layers: [4], opacity: 0.55 }).addTo(map);
+} catch (e) {
+  document.getElementById('map').textContent = 'Map unavailable right now. The address check still works.';
+}
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : 'unknown';
+
+function render(r) {
+  const el = $('result');
+  el.className = 'result show ' + r.status;
+  let html = `<span class="badge">${esc(r.label)}</span>`;
+  if (r.matchedAddress) html += `<p>Matched address: <strong>${esc(r.matchedAddress)}</strong></p>`;
+  if (r.status === 'near_boundary') {
+    html += `<p>This address is about ${r.distanceToBoundaryM} m from a USDA boundary. Address locations are approximate, so it could be on either side.</p>`;
+  }
+  if (r.status === 'eligible' || r.status === 'ineligible') {
+    html += `<p class="muted">${r.distanceToBoundaryM == null ? 'More than 2 km' : 'About ' + r.distanceToBoundaryM + ' m'} from the nearest USDA boundary.</p>`;
+  }
+  if (r.matchedAddress) html += `<p class="muted">Wrong address? Add the city and ZIP code and try again.</p>`;
+  if (r.usdaLookupUrl) html += `<p><a href="${esc(r.usdaLookupUrl)}" target="_blank" rel="noopener">Confirm on the official USDA site →</a></p>`;
+  el.innerHTML = html;
+  if (map && r.lat && r.lon) {
+    if (marker) marker.remove();
+    marker = L.marker([r.lat, r.lon]).addTo(map).bindPopup(esc(r.matchedAddress || '')).openPopup();
+    map.setView([r.lat, r.lon], 14);
+  }
+}
+
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const address = $('addr').value.trim();
+  if (!address) return;
+  $('go').disabled = true; $('go').textContent = 'Checking…';
+  try {
+    const res = await fetch('/api/check?address=' + encodeURIComponent(address));
+    const r = await res.json();
+    if (!res.ok) throw new Error(r.error || 'Lookup failed');
+    render(r);
+  } catch (err) {
+    render({ status: 'error', label: err.message });
+  } finally {
+    $('go').disabled = false; $('go').textContent = 'Check address';
+  }
+});
+
+fetch('/api/meta').then((r) => r.json()).then((m) => {
+  if (m.fetchedAt) $('dataAge').textContent =
+    `USDA boundary data last downloaded ${fmtDate(m.fetchedAt)}. USDA's most recent boundary edit in this area is dated ${fmtDate(m.usdaLatestEditDate)}.`;
+}).catch(() => {});
+</script>
+</body>
+</html>
