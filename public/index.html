@@ -249,8 +249,16 @@ $('#search').addEventListener('submit', async (e) => {
   const address = $('#addr').value.trim(); if (!address) return;
   $('#go').disabled = true; $('#go').textContent = 'Analyzing…'; $('#err').classList.add('hidden');
   try {
-    const res = await fetch('/api/property?address=' + encodeURIComponent(address));
-    const body = await res.json();
+    let code = ''; try { code = localStorage.getItem('rentiq_code') || ''; } catch (_) {}
+    let res = await fetch('/api/property?address=' + encodeURIComponent(address), { headers: { 'X-Access-Code': code } });
+    let body = await res.json();
+    if (res.status === 401 && body.error === 'access_code_required') {
+      code = (prompt('Enter your RentIQ access code') || '').trim();
+      try { localStorage.setItem('rentiq_code', code); } catch (_) {}
+      res = await fetch('/api/property?address=' + encodeURIComponent(address), { headers: { 'X-Access-Code': code } });
+      body = await res.json();
+      if (res.status === 401) throw new Error('That access code is not valid.');
+    }
     if (!res.ok) throw new Error(body.error || 'Lookup failed');
     startAnalysis(body);
   } catch (err) {

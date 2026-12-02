@@ -39,6 +39,10 @@ const server = http.createServer(async (req, res) => {
   const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
   try {
     if (url.pathname === '/api/property') {
+      // Temporary gate until accounts exist: set ACCESS_CODE in Render to keep strangers off your RentCast quota.
+      if (process.env.ACCESS_CODE && req.headers['x-access-code'] !== process.env.ACCESS_CODE) {
+        return send(res, 401, { error: 'access_code_required' });
+      }
       if (rateLimited(ip, 'prop', 6)) return send(res, 429, { error: 'Too many lookups. Try again in a minute.' });
       const address = (url.searchParams.get('address') || '').trim();
       if (!address || address.length > 200) return send(res, 400, { error: 'Enter a full street address.' });

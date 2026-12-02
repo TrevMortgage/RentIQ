@@ -1,0 +1,18 @@
+# Render Blueprint for RentIQ. Secrets (RENTCAST_API_KEY, ACCESS_CODE) are entered in the Render dashboard.
+services:
+  - type: web
+    name: rentiq
+    runtime: node
+    plan: starter
+    region: virginia
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: RENTCAST_API_KEY
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
