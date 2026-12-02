@@ -54,3 +54,14 @@ test('co-living defaults DSCR to long-term market rent', () => {
   const r2 = U.analyze({ ...deal, coliving: { ...deal.coliving, lenderUsesRoomIncome: true, lenderHaircutPct: 75 } }).coliving;
   close(r2.qualifyingIncomeMo, 2520 * 0.75);
 });
+
+test('no rate entered => no debt-dependent figures, never a silent 0% loan', () => {
+  const r = U.analyze({ ...deal, ratePct: null });
+  assert.strictEqual(r.financing.pi, null);
+  assert.strictEqual(r.ltr.cashFlowMo, null);
+  assert.strictEqual(r.ltr.lenderDscr, null);
+  assert.strictEqual(r.ltr.cashOnCashPct, null);
+  close(r.ltr.noiMo, 1050); // NOI and cap rate don't depend on financing
+  assert.strictEqual(U.DEFAULTS.ratePct, null);
+  assert.strictEqual(U.DEFAULTS.pointsPct, null);
+});

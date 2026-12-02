@@ -79,6 +79,7 @@
       <div class="card">
         <h2>Purchase &amp; financing</h2>
         <div class="fields" id="dealFields"></div>
+        <p class="hint" style="margin-top:10px">RentIQ does not quote rates. Enter the rate and points from your own loan quote.</p>
         <div class="warn" id="priceWarn">Price defaults to RentCast's value estimate. Enter the actual asking or offer price. Automated estimates miss land, condition, and upgrades.</div>
       </div>
     </div>
@@ -112,7 +113,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // Field specs: [key, label, type]. type: '$', '%', 'n', 'bool'
 const DEAL_FIELDS = [
   ['price', 'Purchase price', '$'], ['rehab', 'Rehab budget', '$'],
-  ['downPct', 'Down payment %', '%'], ['ratePct', 'Interest rate %', '%'],
+  ['downPct', 'Down payment %', '%'], ['ratePct', 'Your interest rate %', 'rate'],
   ['termYears', 'Term (years)', 'n'], ['pointsPct', 'Points %', '%'],
   ['closingCostPct', 'Closing costs %', '%'], ['taxesYr', 'Property taxes / yr', '$'],
   ['insuranceYr', 'Insurance / yr', '$'], ['hoaMo', 'HOA / mo', '$'],
@@ -140,6 +141,7 @@ let deal = null, baseline = null, property = null, taxEstimated = false;
 
 function fieldHtml(key, label, type, val, scope) {
   if (type === 'bool') return `<label class="check"><input type="checkbox" data-scope="${scope}" data-key="${key}" ${val ? 'checked' : ''}> ${esc(label)}</label>`;
+  if (type === 'rate') return `<label>${esc(label)}<input type="number" inputmode="decimal" step="any" data-scope="${scope}" data-key="${key}" value="${val ?? ''}" placeholder="Enter your quoted rate" required></label>`;
   return `<label>${esc(label)}<input type="number" inputmode="decimal" step="any" data-scope="${scope}" data-key="${key}" value="${val ?? ''}"></label>`;
 }
 
@@ -162,8 +164,12 @@ function renderResults() {
     const x = r[s], card = $(`[data-s="${s}"]`);
     const empty = x.grossMo <= 0;
     const dscrCls = x.lenderDscr == null ? '' : x.lenderDscr >= 1.2 ? 'pos' : x.lenderDscr < 1 ? 'neg' : '';
+    const noRate = !r.financing.hasRate;
     card.querySelector('.kpis').innerHTML = empty
       ? `<div class="kpi" style="grid-column:span 2"><small>Needs income</small><b>${s === 'str' ? 'Enter projected annual revenue' : 'Enter rent'}</b></div>`
+      : noRate
+      ? kpi('Cap rate', pctf(x.capRatePct)) + kpi('NOI / yr', money(x.noiMo * 12)) +
+        `<div class="kpi" style="grid-column:span 2"><small>Cash flow, cash-on-cash &amp; DSCR</small><b>Enter your interest rate above</b></div>`
       : kpi('Cash flow / mo', money(x.cashFlowMo), x.cashFlowMo >= 0 ? 'pos' : 'neg') +
         kpi('Cash-on-cash', pctf(x.cashOnCashPct), x.cashOnCashPct >= 0 ? 'pos' : 'neg') +
         kpi('Cap rate', pctf(x.capRatePct)) +
@@ -173,10 +179,11 @@ function renderResults() {
     const rows = [['Gross income', x.grossMo]];
     if (x.vacancyMo) rows.push(['Vacancy', -x.vacancyMo]);
     for (const [k, v] of Object.entries(x.expenseLines)) if (v) rows.push([LINE_LABELS[k] || k, -v]);
-    rows.push(['Net operating income', x.noiMo, 'total'], ['Principal & interest', -x.debtServiceMo], ['Cash flow', x.cashFlowMo, 'total']);
+    rows.push(['Net operating income', x.noiMo, 'total']);
+    if (!noRate) rows.push(['Principal & interest', -x.debtServiceMo], ['Cash flow', x.cashFlowMo, 'total']);
     card.querySelector('table').innerHTML = rows.map(([l, v, c]) => `<tr class="${c || ''}"><td>${esc(l)}</td><td>${money(v)}</td></tr>`).join('');
     card.querySelector('.note').innerHTML = x.notes.map((n) => `<li>${esc(n)}</li>`).join('') +
-      `<li>PITIA used for DSCR: ${money(x.pitiaMo)}/mo; qualifying income: ${money(x.qualifyingIncomeMo)}/mo.</li>`;
+      (noRate ? '' : `<li>PITIA used for DSCR: ${money(x.pitiaMo)}/mo; qualifying income: ${money(x.qualifyingIncomeMo)}/mo.</li>`);
   }
 }
 
