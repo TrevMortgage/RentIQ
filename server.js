@@ -329,7 +329,8 @@ async function sendSignInLink(email) {
 
 async function admin(req, res, url) {
   if (!adminAuthorized(req)) {
-    return send(res, 401, 'Admin login required (user: admin). Set ADMIN_PASSWORD (12+ characters) to enable.',
+    // Don't reveal whether a password is configured.
+    return send(res, 401, 'Admin login required.',
       'text/plain', { 'WWW-Authenticate': 'Basic realm="RentIQ admin"' });
   }
   if (!db.enabled()) return send(res, 503, 'Database not configured (set DATABASE_URL).', 'text/plain');
