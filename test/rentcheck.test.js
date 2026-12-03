@@ -50,3 +50,19 @@ test('fact overrides: validates and drops junk', () => {
   assert.deepStrictEqual(cleanOverrides({ bedrooms: '-1', squareFootage: '50', propertyType: 'Castle', bathrooms: '' }), {});
   assert.deepStrictEqual(cleanOverrides(undefined), {});
 });
+
+const backtest = require('../lib/backtest');
+test('backtest: parses rows with commas in address and scores each source', async () => {
+  const rows = backtest.parseRows('address,beds,baths,sqft,rent\n3038 Windsor Meadow Ln, Matthews, NC 28105, 4, 2.5, 3500, $3,500\n1 Main St, Charlotte, NC 28202\t3\t2\t1800\t2000\nbad line');
+  assert.strictEqual(rows[0].address, '3038 Windsor Meadow Ln, Matthews, NC 28105');
+  assert.strictEqual(rows[0].squareFootage, 3500);
+  assert.strictEqual(rows[0].actual, 3500);
+  assert.strictEqual(rows[1].actual, 2000);
+  assert.ok(rows[2].error);
+  const r = await backtest.run(rows, { a: async (x) => x.actual * 0.9, b: async () => null });
+  assert.strictEqual(r.summary.a.n, 2);
+  assert.strictEqual(r.summary.a.meanBiasPct, -10);
+  assert.strictEqual(r.summary.a.within10Pct, 100);
+  assert.strictEqual(r.summary.b.n, 0);
+  assert.strictEqual(r.summary.blend.n, 0); // needs 2+ sources
+});

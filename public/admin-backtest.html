@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rent Accuracy Test</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#0f172a; --muted:#526077; --line:#e2e8f0; --accent:#3b5bdb; --pos:#047857; --neg:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#121a2e; --ink:#e2e8f0; --muted:#9aa7bd; --line:#24304a; --accent:#8ea2ff; --pos:#34d399; --neg:#f87171; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:24px 0 8px; }
+  a { color:var(--accent); } .muted { color:var(--muted); }
+  textarea { width:100%; box-sizing:border-box; min-height:180px; font:13px/1.4 ui-monospace,Menlo,monospace; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); }
+  button { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:10px 16px; font-weight:600; cursor:pointer; margin-top:10px; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .wrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; font-size:.8rem; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rent accuracy test</h1>
+  <p class="muted"><a href="/admin">← Leads</a> · Paste properties with a known, recent lease (signed in the last 12 months, unfurnished, tenant pays utilities). One per line: <code>address, beds, baths, sqft, rent</code>. Up to 25 per run. Each new property uses about 4 RentCast calls; repeats are cached.</p>
+  <textarea id="rows" spellcheck="false" placeholder="3038 Windsor Meadow Ln, Matthews, NC 28105, 4, 2.5, 3500, 3500"></textarea>
+  <button id="go" type="button">Run test</button> <span id="status" class="muted"></span>
+  <div id="out"></div>
+</main>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = (n) => n == null ? '—' : '$' + Math.round(n).toLocaleString();
+const pct = (n) => n == null ? '—' : `<span class="${n < 0 ? 'neg' : 'pos'}">${n > 0 ? '+' : ''}${n}%</span>`;
+const LABEL = { rentcast: 'RentCast estimate', listings: 'Nearby listings', hudFloor: 'HUD FMR (floor)', blend: 'Average of sources' };
+document.getElementById('go').addEventListener('click', async () => {
+  const btn = document.getElementById('go'), st = document.getElementById('status');
+  btn.disabled = true; st.textContent = 'Running… this can take a minute.';
+  try {
+    const r = await fetch('/admin/backtest', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: document.getElementById('rows').value }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) { st.textContent = body.error || 'Failed.'; return; }
+    const names = Object.keys(body.summary);
+    document.getElementById('out').innerHTML =
+      `<h2>Summary</h2><div class="wrap"><table><tr><th>Source</th><th>Properties</th><th>Median miss</th><th>Average bias</th><th>Within 5%</th><th>Within 10%</th></tr>` +
+      names.map((n) => { const s = body.summary[n]; return `<tr><td>${LABEL[n] || n}</td><td>${s.n}</td><td>${s.n ? s.medianAbsErrPct + '%' : '—'}</td><td>${s.n ? pct(s.meanBiasPct) : '—'}</td><td>${s.n ? s.within5Pct + '%' : '—'}</td><td>${s.n ? s.within10Pct + '%' : '—'}</td></tr>`; }).join('') +
+      `</table></div><p class="muted">Average bias below 0 means the source runs low vs. actual leases. Treat results from fewer than 20 properties as anecdotal.</p>` +
+      `<h2>By property</h2><div class="wrap"><table><tr><th>Address</th><th>Actual</th>${names.map((n) => `<th>${LABEL[n] || n}</th>`).join('')}</tr>` +
+      body.results.map((x) => x.error ? `<tr><td colspan="${names.length + 2}" class="neg">${esc(x.line)}: ${esc(x.error)}</td></tr>` :
+        `<tr><td>${esc(x.address)}</td><td>${money(x.actual)}</td>${names.map((n) => `<td>${money(x.est[n])} ${pct(x.errPct[n])}</td>`).join('')}</tr>` +
+        (x.errors ? `<tr><td colspan="${names.length + 2}" class="muted">${esc(Object.entries(x.errors).map(([k, v]) => (LABEL[k] || k) + ': ' + v).join(' · '))}</td></tr>` : '')).join('') +
+      `</table></div>`;
+    st.textContent = '';
+  } catch (e) { st.textContent = e.message; } finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>

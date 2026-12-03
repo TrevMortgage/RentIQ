@@ -24,6 +24,7 @@ const { floodZone } = require('./lib/flood');
 const mailer = require('./lib/mailer');
 const rentcomps = require('./lib/rentcomps');
 const hud = require('./lib/hud');
+const backtest = require('./lib/backtest');
 // Base URL for links in emails. Never derived from the request's Host header (that would let anyone forge links).
 const APP_URL = (process.env.APP_URL || 'https://rentiqapp.com').replace(/\/$/, '');
 
@@ -356,6 +357,34 @@ async function admin(req, res, url) {
     return send(res, 401, 'Admin login required.',
       'text/plain', { 'WWW-Authenticate': 'Basic realm="RentIQ admin"' });
   }
+  // Rent accuracy test: doesn't need the database. ~4 RentCast calls per new property (cached after).
+  if (url.pathname === '/admin/backtest' && req.method === 'GET') {
+    return send(res, 200, fs.readFileSync(path.join(PUBLIC_DIR, 'admin-backtest.html')), 'text/html; charset=utf-8');
+  }
+  if (url.pathname === '/admin/backtest' && req.method === 'POST') {
+    if (!/application\/json/.test(req.headers['content-type'] || '')) throw httpError(415, 'JSON only');
+    const b = await readJson(req, 64 * 1024);
+    const rows = backtest.parseRows(b.text).slice(0, 25);
+    if (!rows.length) throw httpError(400, 'Paste at least one row.');
+    const looked = new Map();
+    const look = async (row) => {
+      if (!looked.has(row.address)) {
+        looked.set(row.address, rentcast.lookupProperty(row.address, { overrides: row }));
+      }
+      return looked.get(row.address);
+    };
+    const subj = async (row) => {
+      const p = await look(row);
+      const f = p.facts || {};
+      return { ...f, ...rentcast.cleanOverrides(row) };
+    };
+    const sources = {
+      rentcast: async (row) => { const p = await look(row); return p.rent && p.rent.estimate; },
+      listings: async (row) => { const s = await subj(row); return s.latitude ? (await rentcomps.rentCompsCheck(rentcast, s)).estimate : null; },
+    };
+    if (hud.configured()) sources.hudFloor = async (row) => { const s = await subj(row); const h = await hud.safmr(s); return h && h.rent; };
+    return send(res, 200, await backtest.run(rows, sources));
+  }
   if (!db.enabled()) return send(res, 503, 'Database not configured (set DATABASE_URL).', 'text/plain');
   if (url.pathname === '/admin/leads.csv') {
     return send(res, 200, toCsv(await db.adminLeads()), 'text/csv', { 'Content-Disposition': 'attachment; filename="rentiq-leads.csv"' });
@@ -380,7 +409,7 @@ function serveStatic(req, res, url) {
   let rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
   if (rel === 'usda') rel = 'usda.html';
   if (rel === 'auth') rel = 'auth.html';
-  if (rel === 'admin.html') return send(res, 404, 'Not found', 'text/plain');
+  if (rel === 'admin.html' || rel === 'admin-backtest.html') return send(res, 404, 'Not found', 'text/plain');
   if (rel === 'underwrite.js') return send(res, 200, fs.readFileSync(path.join(__dirname, 'lib/underwrite.js')), MIME['.js']);
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {

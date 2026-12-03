@@ -60,6 +60,7 @@ Public-record facts (beds, baths, sq ft) are often stale: additions, finished bo
   - *Nearby rental listings*: one RentCast `/listings/rental/long-term` call (6-mile radius, cached), filtered to the same kind of home within ±25% sq ft and ±1 bedroom, seen within 12 months, and weighted by distance, recency, and size. The rent is a weighted rent per sq ft times the subject's sq ft. If fewer than 3 similar listings are found, no estimate is shown. Every comp is listed.
   - *HUD Small Area Fair Market Rent* by ZIP and bedroom count. HUD sets it near the 40th percentile of gross rent (including utilities), so it serves as a floor, not as market rent. Set `HUD_API_TOKEN` (free at https://www.huduser.gov/portal/dataset/fmr-api.html) to turn it on. The county comes from the Census geocoder, which needs no key.
   - A warning appears when the listing comps and the automated estimate differ by 12% or more.
+- **Rent accuracy test** at `/admin/backtest` (admin login). Paste properties with known recent leases (`address, beds, baths, sqft, rent`, up to 25 per run). It reports, for each source, the median miss, the average bias (negative means the source runs low), and the share within 5% and within 10%. Uses about 4 RentCast calls per new property.
 - Not yet built: automatic verification against county CAMA records (Mecklenburg, Union, and others). The county GIS services couldn't be reached from the development sandbox, so their field names are unverified.
 
 ## Sign-in (email links)
