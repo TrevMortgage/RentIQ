@@ -104,3 +104,38 @@ test('invest() withholds debt figures when no rate is entered', () => {
   assert.equal(v.projection, null);
   assert.ok(v.grm > 0);
 });
+
+test('total ROI: year-1 parts and tax savings', () => {
+  const d = { ...deal, tax: { bracketPct: 24, buildingPct: 80, lossesUsable: false }, growth: { years: 5, appreciationPct: 3 } };
+  const v = U.invest(d, 'ltr');
+  const y1 = v.totalRoi.year1;
+  const lt = U.longTerm(d);
+  close(y1.cashFlow, lt.cashFlowMo * 12);
+  close(y1.principal, 150000 - U.balanceAfter(150000, 6, 30, false, 12));
+  close(y1.appreciation, 210000 * 0.03);           // basis = price + rehab
+  // depreciation: ((200000 + 6000 closing) * 0.8 + 10000 rehab) / 27.5
+  const dep = (206000 * 0.8 + 10000) / 27.5;
+  const interest = U.monthlyPI(150000, 6, 30) * 12 - y1.principal;
+  const taxable = lt.noiMo * 12 - interest;        // positive but smaller than depreciation
+  assert.ok(taxable > 0 && taxable < dep);
+  // Losses not usable: depreciation can only shelter the rental's own taxable income.
+  close(y1.taxSavings, taxable * 0.24);
+  close(y1.total, y1.cashFlow + y1.principal + y1.appreciation + y1.taxSavings);
+  close(y1.pct.total, y1.total * 100 / lt.totalCashInvested);
+  assert.ok(v.projection.irrWithTaxPct > v.projection.irrPct);
+  close(v.projection.recaptureTax, dep * 5 * 0.24);
+});
+
+test('tax: losses are not usable by default; STR uses 39-year recovery', () => {
+  const losing = { ...deal, ltr: { ...deal.ltr, rentMo: 1300 }, tax: { bracketPct: 32, buildingPct: 80 } };
+  const v = U.invest(losing, 'ltr');
+  // Rental shows a loss before depreciation, so with losses not usable there is no tax saving.
+  assert.ok(U.longTerm(losing).noiMo * 12 - (U.monthlyPI(150000, 6, 30) * 12 - v.totalRoi.year1.principal) < 0);
+  close(v.totalRoi.year1.taxSavings, 0);
+  const usable = U.invest({ ...losing, tax: { ...losing.tax, lossesUsable: true } }, 'ltr');
+  close(usable.totalRoi.year1.taxSavings, ((206000 * 0.8 + 10000) / 27.5) * 0.32);
+  const str = U.invest({ ...deal, tax: { bracketPct: 24, buildingPct: 80, lossesUsable: true } }, 'str');
+  assert.equal(str.projection.tax.recoveryYears, 39);
+  close(str.projection.rows[0].depreciationYr, (206000 * 0.8 + 10000) / 39 + 12000 / 5);
+  close(U.invest({ ...deal, tax: { bracketPct: 0 } }, 'ltr').totalRoi.year1.taxSavings, 0);
+});

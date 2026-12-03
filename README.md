@@ -38,3 +38,15 @@ Behind an HTTP proxy, add `NODE_USE_ENV_PROXY=1` (Node 22.21+).
 - **Flood zone**: `GET /api/flood?lat=&lng=` queries FEMA NFHL (no key). If FEMA can't be reached it returns "unavailable".
 - **ZIP market trends**: `GET /api/market?zip=` calls RentCast `/markets`. That's 1 API call per new ZIP, cached 30 days. Only signed-in users can load it once accounts are on.
 - **Map** of the subject property and its comps (Leaflet + OpenStreetMap tiles).
+
+## Total ROI and taxes
+
+`RentIQ.invest()` also returns `totalRoi.year1`: cash flow, loan paydown, appreciation, and tax savings, each as $ and as % of cash invested. The projection adds depreciation, tax savings, and IRR with tax benefits. That IRR is net of depreciation recapture (up to 25%) and of suspended losses released at sale; capital-gains tax is not modeled. Recovery periods are 27.5 years, 39 years for short-term rentals (average stay of 7 days or less), and 5 years for furnishings. The defaults (24% bracket, 80% building share, losses not deductible) can be edited.
+
+## Search and AI discoverability
+
+- `<head>`: title, description, canonical, Open Graph and Twitter tags, `og.jpg`, favicon, and JSON-LD (`WebApplication` + `FAQPage`).
+- Static, crawlable sections with formulas and a worked example ("How RentIQ calculates returns" and an 8-question FAQ).
+- `robots.txt` (search and AI crawlers allowed; `/api` and `/admin` blocked), `sitemap.xml`, and `llms.txt`.
+- Leaflet loads only when a map is needed, which keeps the landing page light.
+- Regenerate `og.jpg` / `apple-touch-icon.png` after a brand change (Playwright screenshot of an HTML card).

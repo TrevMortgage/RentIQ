@@ -1,0 +1,31 @@
+# RentIQ: search engines and AI assistants are welcome to read and cite the public pages.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+# AI crawlers (explicitly allowed so answer engines can cite RentIQ)
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://rentiqapp.com/sitemap.xml

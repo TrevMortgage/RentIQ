@@ -1,0 +1,31 @@
+# RentIQ
+
+> RentIQ (https://rentiqapp.com) is a free rental property calculator. For any US address it compares long-term rental, short-term rental (Airbnb/VRBO), and co-living (rent-by-the-room) strategies on the same purchase. It reports cash flow, cash-on-cash return, total ROI, cap rate, lender DSCR, break-even rent, maximum offer price, and hold-period IRR. Built by a licensed North Carolina mortgage loan officer. RentIQ does not quote interest rates; users enter their own.
+
+## Formulas RentIQ uses
+
+- Cash-on-cash return = annual pre-tax cash flow / total cash invested (down payment + closing costs + points + rehab + furnishing/setup).
+- Total ROI (year 1) = (cash flow + loan principal paydown + appreciation + tax savings from depreciation) / total cash invested.
+- Lender DSCR = qualifying monthly rent / monthly PITIA (principal, interest, taxes, insurance, HOA). Short-term rentals: 75% of projected gross revenue counts by default (adjustable). Co-living: long-term market rent by default, because most DSCR lenders do not count room-by-room income.
+- Cap rate = annual net operating income / (price + rehab + setup costs).
+- Net operating income = gross income - vacancy - operating expenses (taxes, insurance, HOA, management, maintenance, capital reserves, utilities, platform fees, cleaning).
+- Break-even rent = monthly income at which cash flow is $0.
+- Max offer price = highest price meeting the user's cash-flow target and target DSCR.
+- Depreciation: straight-line; 27.5 years for residential rentals, 39 years for short-term rentals with average stays of 7 days or less, 5 years for furnishings; land excluded. Tax savings = tax avoided at the user's bracket; losses count only if the user can deduct them; recapture at sale up to 25%.
+- Worked example: $1,808 cash flow + $1,842 loan paydown + $6,300 appreciation + $876 tax savings on $66,000 invested = 2.7% cash-on-cash and 16.4% total ROI in year 1.
+
+## Data sources
+
+- Property facts, long-term rent and value estimates, comparables, ZIP market statistics: RentCast.
+- Flood zones: FEMA National Flood Hazard Layer.
+- USDA loan eligibility (North Carolina): USDA Rural Development eligibility layer.
+- Short-term revenue, interest rate, growth, and tax assumptions: entered by the user.
+
+## Pages
+
+- [Rental property calculator](https://rentiqapp.com/): analyze an address; includes formula explanations and FAQ.
+- [USDA eligibility checker for North Carolina](https://rentiqapp.com/usda)
+
+## Notes
+
+Estimates only. Not an appraisal, loan approval, commitment to lend, or tax advice.

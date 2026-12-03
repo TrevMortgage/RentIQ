@@ -3,12 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RentIQ</title>
-<meta name="description" content="Underwrite any rental: long-term, short-term, and co-living cash flow, lender DSCR, break-even, and 10-year returns.">
+<title>RentIQ: Rental Property Calculator for Cash-on-Cash, Total ROI and DSCR</title>
+<meta name="description" content="Free rental property calculator. Compare long-term, Airbnb, and rent-by-the-room cash flow, cash-on-cash return, total ROI with appreciation and tax savings, lender DSCR, and your max offer price.">
+<link rel="canonical" href="https://rentiqapp.com/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#1e293b">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RentIQ">
+<meta property="og:url" content="https://rentiqapp.com/">
+<meta property="og:title" content="RentIQ: know what a rental will really earn">
+<meta property="og:description" content="Cash-on-cash, total ROI, lender DSCR, and max offer price for long-term, short-term, and co-living rentals. Free.">
+<meta property="og:image" content="https://rentiqapp.com/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="RentIQ: know what a rental will really earn">
+<meta name="twitter:description" content="Cash-on-cash, total ROI, lender DSCR, and max offer price for any rental. Free.">
+<meta name="twitter:image" content="https://rentiqapp.com/og.jpg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "RentIQ", "url": "https://rentiqapp.com/", "applicationCategory": "FinanceApplication", "operatingSystem": "Any (web browser)", "description": "Free rental property calculator that compares long-term, short-term (Airbnb), and co-living cash flow, cash-on-cash return, total ROI with appreciation, loan paydown and depreciation, lender DSCR, break-even rent, and maximum offer price.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "featureList": ["Cash-on-cash return", "Total ROI with appreciation, loan paydown and tax savings", "Lender DSCR", "Break-even rent and occupancy", "Maximum offer price", "10-year IRR projection", "FEMA flood zone", "ZIP market rent trends"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is a good cash-on-cash return for a rental property?", "acceptedAnswer": {"@type": "Answer", "text": "Cash-on-cash return is annual pre-tax cash flow divided by the total cash you put in (down payment, closing costs, points, rehab, and setup). Many investors look for 8% to 12%, but the right target depends on the market, risk, and how much you expect from appreciation. In high-cost markets, cash-on-cash is often low and total ROI carries more of the return."}}, {"@type": "Question", "name": "What is the difference between cash-on-cash return and total ROI?", "acceptedAnswer": {"@type": "Answer", "text": "Cash-on-cash counts only the cash flow you receive. Total ROI adds the other three ways a rental builds wealth: loan paydown (principal your rent pays off), appreciation, and tax savings from depreciation. RentIQ shows both for year 1 and over your hold period."}}, {"@type": "Question", "name": "How is DSCR calculated for an investment property loan?", "acceptedAnswer": {"@type": "Answer", "text": "Most DSCR lenders divide the property's qualifying monthly rent by its monthly PITIA (principal, interest, taxes, insurance, and HOA dues). A DSCR of 1.0 means the rent exactly covers the payment. Many lenders look for 1.0 to 1.25, and each lender sets its own rules for which income counts. For short-term rentals, lenders often count only part of projected revenue."}}, {"@type": "Question", "name": "How do I estimate short-term rental (Airbnb) income for a property?", "acceptedAnswer": {"@type": "Answer", "text": "Use annual revenue from a short-term rental data provider or from comparable listings, then subtract platform fees, cleaning, utilities, supplies, management, and furnishing costs. RentIQ lets you enter projected revenue and shows how much of it a DSCR lender may count. Confirm that short-term rentals are allowed by local zoning and any HOA before buying."}}, {"@type": "Question", "name": "What is the 1% rule in real estate?", "acceptedAnswer": {"@type": "Answer", "text": "The 1% rule is a quick screen: monthly rent should be at least 1% of the purchase price. A $250,000 home would need about $2,500 a month in rent. Few homes in growing markets meet it today, so use it only as a first filter and underwrite the full cash flow."}}, {"@type": "Question", "name": "How much depreciation can I take on a rental property?", "acceptedAnswer": {"@type": "Answer", "text": "Residential rental buildings are depreciated over 27.5 years and land is not depreciable. A short-term rental with average stays of 7 days or less is generally depreciated over 39 years. Furnishings are usually 5-year property. Whether losses can offset your other income depends on passive-activity rules, so confirm with a CPA."}}, {"@type": "Question", "name": "How does RentIQ calculate the maximum offer price?", "acceptedAnswer": {"@type": "Answer", "text": "RentIQ searches for the highest purchase price at which the property still meets your cash-flow target and your target lender DSCR, holding your other assumptions constant. If the asking price is above it, the deal does not meet your targets at that price."}}, {"@type": "Question", "name": "Where does RentIQ get its data?", "acceptedAnswer": {"@type": "Answer", "text": "Property facts, long-term rent estimates, value estimates, comparables, and ZIP market statistics come from RentCast. Flood zones come from FEMA's National Flood Hazard Layer. Interest rate, short-term revenue, growth, and tax assumptions are entered by you. RentIQ does not quote interest rates."}}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root {
     color-scheme: light;
@@ -147,6 +165,8 @@
   tr.total td { font-weight:700; border-bottom:0; }
   .tablewrap { overflow-x:auto; }
   .tablewrap td, .tablewrap th { text-align:right; padding:6px 8px; white-space:nowrap; } .tablewrap td:first-child, .tablewrap th:first-child { text-align:left; padding-left:0; }
+  table.roi td, table.roi th { text-align:right; } table.roi td:first-child, table.roi th:first-child { text-align:left; }
+  table.roi small.hint { display:block; margin:0; font-size:.72rem; }
   .note { font-size:.8rem; color:var(--muted); margin:10px 0 0; padding-left:16px; } .note li { margin-bottom:3px; }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
   @media (max-width: 720px) { .two { grid-template-columns:1fr; } }
@@ -171,6 +191,12 @@
   .err { color:var(--neg); margin:10px 0 0; }
   footer { margin-top:36px; font-size:.78rem; color:var(--muted); border-top:1px solid var(--line); padding-top:14px; }
 
+  #learn { margin-top:34px; }
+  .learn-grid { grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); }
+  .learn-grid h3, .faq h3 { text-transform:none; letter-spacing:-.01em; font-size:1rem; color:var(--ink); margin:0 0 6px; }
+  .learn-grid p { margin:0 0 8px; color:var(--ink2); font-size:.9rem; } .learn-grid .hint { margin:0; }
+  .faq .qa + .qa { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
+  .faq p { margin:0; color:var(--ink2); font-size:.92rem; }
   .empty { text-align:center; padding:28px 16px; }
   .features { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; margin-top:22px; }
   .features .card h2 { font-size:.98rem; margin-bottom:6px; } .features .card p { margin:0; color:var(--muted); font-size:.88rem; }
@@ -200,8 +226,8 @@
       <div class="logo"><i aria-hidden="true"></i><b>Rent<span>IQ</span></b></div>
       <div class="acct" id="acct"></div>
     </nav>
-    <h1>Know what a rental will really earn before you make an offer.</h1>
-    <p class="lede">Long-term, short-term, and rent-by-the-room cash flow side by side, with lender DSCR, break-even, max offer price, and 10-year returns.</p>
+    <h1>Rental property calculator: know what a rental will really earn before you offer.</h1>
+    <p class="lede">Long-term, short-term, and rent-by-the-room cash flow side by side, with cash-on-cash, total ROI, lender DSCR, break-even, max offer price, and hold-period returns.</p>
     <form class="search" id="search">
       <input id="addr" autocomplete="street-address" placeholder="Property address, e.g. 269 Johnson Dairy Rd, Mooresville, NC 28115" required>
       <button id="go" type="submit">Analyze</button>
@@ -265,12 +291,17 @@
           <div class="fields" id="growthFields"></div>
           <p class="hint" style="margin-top:10px">Targets drive the max offer price. Growth rates are your assumptions, not forecasts.</p>
         </details>
+        <details class="panel"><summary>Tax assumptions</summary>
+          <div class="fields" id="taxFields"></div>
+          <p class="hint" style="margin-top:10px">Used for the depreciation benefit in Total ROI. Straight-line depreciation: 27.5 years for long-term and room rentals, 39 years for short-term rentals with average stays of 7 days or less, 5 years for furnishings. Unused losses carry forward to the sale. Not tax advice; confirm with a CPA.</p>
+        </details>
       </aside>
 
       <div class="grid" style="gap:16px">
         <section class="card" id="detail" data-s="ltr">
           <div class="detail-head"><h2 id="detailTitle">Long-term rental</h2><button type="button" class="soft fin">Talk to a loan officer about financing this</button></div>
           <div class="kpis" id="kpis"></div>
+          <div id="roiBox"></div>
           <h3>Investor metrics</h3>
           <div class="kpis" id="metrics"></div>
           <div class="two">
@@ -301,6 +332,40 @@
       <button type="button" class="ghost" id="print">Print / save as PDF</button>
       <button type="button" class="ghost" id="reset">Reset assumptions</button>
     </div>
+  </section>
+
+
+  <section id="learn" aria-labelledby="learnTitle">
+    <div class="section-title"><h2 id="learnTitle">How RentIQ calculates returns</h2></div>
+    <div class="grid learn-grid">
+      <article class="card"><h3>Cash-on-cash return</h3>
+        <p><strong>Cash-on-cash return = annual cash flow ÷ total cash invested.</strong> Annual cash flow is rent minus vacancy, operating expenses, and principal and interest. Cash invested is your down payment, closing costs, points, rehab, and any furnishing or conversion costs.</p>
+        <p class="hint">Example: $1,808 of cash flow in year 1 on $66,000 of cash invested is a 2.7% cash-on-cash return.</p></article>
+      <article class="card"><h3>Total ROI</h3>
+        <p><strong>Total ROI = (cash flow + loan paydown + appreciation + tax savings) ÷ cash invested.</strong> It shows the full return a rental produces in a year, not just the cash you receive.</p>
+        <p class="hint">Example: $1,808 cash flow + $1,842 loan paydown + $6,300 appreciation + $876 tax savings = $10,826, a 16.4% total ROI on $66,000.</p></article>
+      <article class="card"><h3>Lender DSCR</h3>
+        <p><strong>DSCR = qualifying monthly rent ÷ monthly PITIA.</strong> PITIA is principal, interest, property taxes, insurance, and HOA dues. Many DSCR lenders look for 1.0 to 1.25. For short-term rentals RentIQ counts 75% of projected revenue by default, and you can change it.</p></article>
+      <article class="card"><h3>Cap rate and NOI</h3>
+        <p><strong>Cap rate = annual net operating income ÷ (price + rehab + setup costs).</strong> NOI is income after vacancy and operating expenses, before any loan payment, so cap rate compares properties regardless of financing.</p></article>
+      <article class="card"><h3>Break-even and max offer</h3>
+        <p><strong>Break-even rent</strong> is the monthly income at which cash flow is $0. <strong>Max offer price</strong> is the highest price that still meets your cash-flow and DSCR targets with your other assumptions unchanged.</p></article>
+      <article class="card"><h3>Depreciation and tax savings</h3>
+        <p>Buildings are depreciated straight-line over 27.5 years (39 years for short-term rentals with average stays of 7 days or less); furnishings over 5 years; land is not depreciable. Tax savings = the tax your depreciation avoids at your bracket. Losses count only if you say you can deduct them. Recapture at sale is taxed at up to 25%.</p></article>
+    </div>
+
+    <div class="section-title"><h2>Rental property investing FAQ</h2></div>
+    <div class="card faq">
+      <div class="qa"><h3>What is a good cash-on-cash return for a rental property?</h3><p>Cash-on-cash return is annual pre-tax cash flow divided by the total cash you put in (down payment, closing costs, points, rehab, and setup). Many investors look for 8% to 12%, but the right target depends on the market, risk, and how much you expect from appreciation. In high-cost markets, cash-on-cash is often low and total ROI carries more of the return.</p></div>
+      <div class="qa"><h3>What is the difference between cash-on-cash return and total ROI?</h3><p>Cash-on-cash counts only the cash flow you receive. Total ROI adds the other three ways a rental builds wealth: loan paydown (principal your rent pays off), appreciation, and tax savings from depreciation. RentIQ shows both for year 1 and over your hold period.</p></div>
+      <div class="qa"><h3>How is DSCR calculated for an investment property loan?</h3><p>Most DSCR lenders divide the property&#x27;s qualifying monthly rent by its monthly PITIA (principal, interest, taxes, insurance, and HOA dues). A DSCR of 1.0 means the rent exactly covers the payment. Many lenders look for 1.0 to 1.25, and each lender sets its own rules for which income counts. For short-term rentals, lenders often count only part of projected revenue.</p></div>
+      <div class="qa"><h3>How do I estimate short-term rental (Airbnb) income for a property?</h3><p>Use annual revenue from a short-term rental data provider or from comparable listings, then subtract platform fees, cleaning, utilities, supplies, management, and furnishing costs. RentIQ lets you enter projected revenue and shows how much of it a DSCR lender may count. Confirm that short-term rentals are allowed by local zoning and any HOA before buying.</p></div>
+      <div class="qa"><h3>What is the 1% rule in real estate?</h3><p>The 1% rule is a quick screen: monthly rent should be at least 1% of the purchase price. A $250,000 home would need about $2,500 a month in rent. Few homes in growing markets meet it today, so use it only as a first filter and underwrite the full cash flow.</p></div>
+      <div class="qa"><h3>How much depreciation can I take on a rental property?</h3><p>Residential rental buildings are depreciated over 27.5 years and land is not depreciable. A short-term rental with average stays of 7 days or less is generally depreciated over 39 years. Furnishings are usually 5-year property. Whether losses can offset your other income depends on passive-activity rules, so confirm with a CPA.</p></div>
+      <div class="qa"><h3>How does RentIQ calculate the maximum offer price?</h3><p>RentIQ searches for the highest purchase price at which the property still meets your cash-flow target and your target lender DSCR, holding your other assumptions constant. If the asking price is above it, the deal does not meet your targets at that price.</p></div>
+      <div class="qa"><h3>Where does RentIQ get its data?</h3><p>Property facts, long-term rent estimates, value estimates, comparables, and ZIP market statistics come from RentCast. Flood zones come from FEMA&#x27;s National Flood Hazard Layer. Interest rate, short-term revenue, growth, and tax assumptions are entered by you. RentIQ does not quote interest rates.</p></div>
+    </div>
+    <p class="hint" style="margin-top:12px">Built by a licensed North Carolina mortgage loan officer for investors and their agents. Updated December 2026.</p>
   </section>
 
   <footer>
@@ -341,7 +406,6 @@
   </form>
 </dialog>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/underwrite.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
@@ -386,6 +450,11 @@ const GROWTH_FIELDS = [
   ['sellingCostPct', 'Selling costs %', '%'], ['targetCashFlowMo', 'Target cash flow / mo', '$'],
   ['targetDscr', 'Target lender DSCR', 'n'],
 ];
+const TAX_FIELDS = [
+  ['bracketPct', 'Your tax bracket %', '%'], ['buildingPct', 'Building share of price %', '%'],
+  ['lossesUsable', 'I can deduct rental losses against other income (ask your CPA)', 'bool'],
+];
+const TAX_DEFAULTS = { ...RentIQ.TAX };
 const GROWTH_DEFAULTS = { ...RentIQ.GROWTH, targetCashFlowMo: 0, targetDscr: 1.0 };
 const LINE_LABELS = { taxes:'Property taxes', insurance:'Insurance', hoa:'HOA', management:'Management', maintenance:'Maintenance',
   capex:'CapEx reserve', utilities:'Utilities', extraStrInsurance:'Extra STR insurance', platformFees:'Platform fees', platformFee:'Platform fee',
@@ -406,6 +475,7 @@ function renderInputs() {
   $('#sHint').textContent = S_HINTS[cur];
   $('#sFields').innerHTML = S_FIELDS[cur].map(([k, l, t]) => fieldHtml(k, l, t, deal[cur][k], cur)).join('');
   $('#growthFields').innerHTML = GROWTH_FIELDS.map(([k, l, t]) => fieldHtml(k, l, t, deal.growth[k], 'growth')).join('');
+  $('#taxFields').innerHTML = TAX_FIELDS.map(([k, l, t]) => fieldHtml(k, l, t, deal.tax[k], 'tax')).join('');
 }
 
 const kpi = (label, value, cls = '', sub = '', wide = false) =>
@@ -416,6 +486,7 @@ const incomeWord = (s) => s === 'str' ? 'revenue' : 'rent';
 
 function renderScoreboard(r) {
   const hasRate = r.financing.hasRate;
+  const roi = {}; for (const s of STRATS) roi[s] = hasRate && r[s].grossMo > 0 ? RentIQ.invest(deal, s).totalRoi : null;
   const ranked = STRATS.filter((s) => r[s].grossMo > 0 && r[s].cashFlowMo != null).sort((a, b) => r[b].cashFlowMo - r[a].cashFlowMo);
   for (const s of STRATS) {
     const x = r[s], el = $(`[data-pick="${s}"]`);
@@ -428,7 +499,7 @@ function renderScoreboard(r) {
         : !hasRate ? `<div class="big num">${money(x.noiMo)}<small> NOI / mo</small></div><div class="hint">Enter your interest rate to see cash flow and DSCR</div>` +
             `<div class="sub"><div>Cap rate<b class="num">${pctf(x.capRatePct)}</b></div><div>Gross / mo<b class="num">${money(x.grossMo)}</b></div><div>Cash in<b class="num">${kmoney(x.totalCashInvested)}</b></div></div>`
         : `<div class="big num ${sign(x.cashFlowMo)}">${money(x.cashFlowMo)}<small> / mo</small></div><div class="hint">cash flow after debt service</div>` +
-          `<div class="sub"><div>Cash-on-cash<b class="num ${sign(x.cashOnCashPct)}">${pctf(x.cashOnCashPct)}</b></div><div>Lender DSCR<b class="num ${dscrCls(x.lenderDscr)}">${x.lenderDscr == null ? '—' : x.lenderDscr.toFixed(2)}</b></div><div>Cap rate<b class="num">${pctf(x.capRatePct)}</b></div></div>`);
+          `<div class="sub"><div>Cash-on-cash<b class="num ${sign(x.cashOnCashPct)}">${pctf(x.cashOnCashPct)}</b></div><div>Total ROI yr 1<b class="num ${sign(roi[s] && roi[s].year1.pct.total)}">${pctf(roi[s] && roi[s].year1.pct.total)}</b></div><div>Lender DSCR<b class="num ${dscrCls(x.lenderDscr)}">${x.lenderDscr == null ? '—' : x.lenderDscr.toFixed(2)}</b></div></div>`);
   }
 }
 
@@ -469,7 +540,28 @@ function renderDetail(r) {
     (hasRate ? `<li>PITIA used for DSCR: ${money(x.pitiaMo)}/mo; qualifying income: ${money(x.qualifyingIncomeMo)}/mo.</li>` : '') +
     (property && property.flood && property.flood.highRisk ? '<li>This address is in a FEMA high-risk flood zone. Flood insurance is usually required; add it to the insurance figure.</li>' : '');
 
+  renderRoi(v, empty, hasRate);
   renderProjection(v, empty, hasRate);
+}
+
+function renderRoi(v, empty, hasRate) {
+  if (empty || !hasRate || !v.totalRoi) { $('#roiBox').innerHTML = ''; return; }
+  const y = v.totalRoi.year1, P = v.projection;
+  const row = (label, val, p, sub) => `<tr><td>${label}${sub ? `<br><small class="hint">${sub}</small>` : ''}</td><td class="num">${money(val)}</td><td class="num ${sign(p)}">${pctf(p)}</td></tr>`;
+  $('#roiBox').innerHTML = `<h3>Total return, year 1</h3>
+    <div class="two"><table class="roi">
+      <tr><th>Component</th><th>Year 1</th><th>% of cash in</th></tr>
+      ${row('Cash flow', y.cashFlow, y.pct.cashFlow, 'this % is your cash-on-cash')}
+      ${row('Loan paydown', y.principal, y.pct.principal, 'principal paid down from rent')}
+      ${row('Appreciation', y.appreciation, y.pct.appreciation, `at ${pctf(deal.growth.appreciationPct)} / yr`)}
+      ${row('Tax savings', y.taxSavings, y.pct.taxSavings, `depreciation, ${pctf(deal.tax.bracketPct, 0)} bracket${deal.tax.lossesUsable ? '' : '; losses not deducted'}`)}
+      <tr class="total"><td>Total ROI</td><td class="num">${money(y.total)}</td><td class="num ${sign(y.pct.total)}">${pctf(y.pct.total)}</td></tr>
+    </table>
+    <div class="kpis" style="margin:0;align-content:start">
+      ${kpi('Total ROI, year 1', pctf(y.pct.total), sign(y.pct.total), 'cash flow + paydown + appreciation + tax')}
+      ${kpi(`Total ROI, ${P.assumptions.years}-year hold`, pctf(P.totalRoiPct), sign(P.totalRoiPct), 'after selling costs and depreciation recapture')}
+      ${kpi('Depreciation / yr', money(P.rows[0].depreciationYr), '', `${P.tax.recoveryYears}-year building schedule`)}
+    </div></div>`;
 }
 
 function renderProjection(v, empty, hasRate) {
@@ -481,11 +573,13 @@ function renderProjection(v, empty, hasRate) {
   }
   const P = v.projection, last = P.rows[P.rows.length - 1];
   $('#projBody').innerHTML =
-    `<div class="kpis">${kpi('IRR', pctf(P.irrPct), sign(P.irrPct), 'includes sale in final year')}${kpi('Equity multiple', P.equityMultiple == null ? '—' : P.equityMultiple.toFixed(2) + '×', '', 'total cash back ÷ cash in')}${kpi('Total profit', money(P.totalProfit), sign(P.totalProfit), 'cash flow + sale − cash in')}${kpi(`Equity in year ${years}`, money(last.equity), '', `value ${kmoney(last.value)}, loan ${kmoney(last.loanBal)}`)}</div>` +
+    `<div class="kpis">${kpi('IRR before tax', pctf(P.irrPct), sign(P.irrPct), 'includes sale in final year')}` +
+    (P.irrWithTaxPct != null ? kpi('IRR with tax benefits', pctf(P.irrWithTaxPct), sign(P.irrWithTaxPct), 'net of recapture; capital-gains tax not modeled') : '') +
+    `${kpi('Total profit', money(P.totalProfitWithTax), sign(P.totalProfitWithTax), 'cash flow + sale + tax − cash in')}${kpi('Equity multiple', P.equityMultiple == null ? '—' : P.equityMultiple.toFixed(2) + '×', '', 'before tax: cash back ÷ cash in')}${kpi(`Equity in year ${years}`, money(last.equity), '', `value ${kmoney(last.value)}, loan ${kmoney(last.loanBal)}`)}</div>` +
     `<div class="legend"><span><i style="background:var(--series-1)"></i>Equity</span><span><i style="background:var(--series-2)"></i>Cumulative cash flow</span></div>` +
     `<div class="chart" id="projChart"></div>` +
-    `<details style="margin-top:10px"><summary class="linkbtn">Year-by-year table</summary><div class="tablewrap"><table><tr><th>Year</th><th>NOI</th><th>Cash flow</th><th>Value</th><th>Loan</th><th>Equity</th><th>Cum. cash flow</th><th>Net if sold</th></tr>` +
-    P.rows.map((r) => `<tr><td>${r.year}</td><td>${money(r.noiYr)}</td><td>${money(r.cashFlowYr)}</td><td>${money(r.value)}</td><td>${money(r.loanBal)}</td><td>${money(r.equity)}</td><td>${money(r.cumCash)}</td><td>${money(r.saleNet)}</td></tr>`).join('') +
+    `<details style="margin-top:10px"><summary class="linkbtn">Year-by-year table</summary><div class="tablewrap"><table><tr><th>Year</th><th>NOI</th><th>Cash flow</th><th>Value</th><th>Loan</th><th>Equity</th><th>Cum. cash flow</th><th>Tax savings</th><th>Net if sold</th></tr>` +
+    P.rows.map((r) => `<tr><td>${r.year}</td><td>${money(r.noiYr)}</td><td>${money(r.cashFlowYr)}</td><td>${money(r.value)}</td><td>${money(r.loanBal)}</td><td>${money(r.equity)}</td><td>${money(r.cumCash)}</td><td>${money(r.taxSavingsYr)}</td><td>${money(r.saleNet)}</td></tr>`).join('') +
     `</table></div></details>`;
   stackedBars($('#projChart'), P.rows);
 }
@@ -570,6 +664,7 @@ document.addEventListener('input', (e) => {
   const k = el.dataset.key, sc = el.dataset.scope;
   if (sc === 'deal') deal[k] = v;
   else if (sc === 'growth') deal.growth[k] = v == null ? GROWTH_DEFAULTS[k] : v;
+  else if (sc === 'tax') deal.tax[k] = v == null ? 0 : v;
   else deal[sc][k] = v;
   if (k === 'ratePct') el.classList.toggle('need', v == null);
   if (k === 'price') {
@@ -587,8 +682,24 @@ function compsTable(title, comps, isRent) {
     `<tr class="comp"><td>${esc(c.address)}<br><small>${c.bedrooms ?? '?'} bd / ${c.bathrooms ?? '?'} ba · ${c.squareFootage ? c.squareFootage.toLocaleString() + ' sf' : '? sf'} · ${c.distanceMi != null ? c.distanceMi.toFixed(2) + ' mi' : ''} · ${esc(c.status || '')}</small></td><td>${money(c.price)}${isRent ? '/mo' : ''}</td></tr>`).join('')}</table></div>`;
 }
 
-function drawMap(p) {
+let leafletReady = null;
+// Load the map library only when a property needs a map (keeps the landing page fast).
+function loadLeaflet() {
+  if (leafletReady) return leafletReady;
+  leafletReady = new Promise((resolve) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    js.onload = () => resolve(true); js.onerror = () => resolve(false);
+    document.head.appendChild(js);
+  });
+  return leafletReady;
+}
+
+async function drawMap(p) {
   const f = (p && p.facts) || {};
+  if (f.latitude && f.longitude) await loadLeaflet();
+  if (property !== p) return;
   const ok = typeof L !== 'undefined' && f.latitude && f.longitude;
   $('#mapCard').classList.toggle('hidden', !ok);
   $('.g-prop').style.gridTemplateColumns = ok ? '' : '1fr';
@@ -692,6 +803,7 @@ function startAnalysis(p) {
   const f = p && p.facts || {};
   deal = clone(RentIQ.DEFAULTS);
   deal.growth = clone(GROWTH_DEFAULTS);
+  deal.tax = clone(TAX_DEFAULTS);
   deal.price = p && p.value ? p.value.estimate : null;
   deal.hoaMo = f.hoaMo || 0;
   // Taxes: county record if present; otherwise a rough 0.9% placeholder (verify on the county tax site).
@@ -801,13 +913,14 @@ function ensureSignedIn(reason) {
 function dealSnapshot() {
   const r = RentIQ.analyze(deal);
   // A strategy with no income entered has no meaningful results; store nulls instead of a big negative number.
-  const pick = (x) => x.grossMo > 0
-    ? { cashFlowMo: x.cashFlowMo, cashOnCashPct: x.cashOnCashPct, capRatePct: x.capRatePct, lenderDscr: x.lenderDscr, grossMo: x.grossMo }
-    : { cashFlowMo: null, cashOnCashPct: null, capRatePct: null, lenderDscr: null, grossMo: 0 };
+  const roi1 = (s) => { const v = r.financing.hasRate && r[s].grossMo > 0 ? RentIQ.invest(deal, s).totalRoi : null; return v ? v.year1.pct.total : null; };
+  const pick = (x, s) => x.grossMo > 0
+    ? { cashFlowMo: x.cashFlowMo, cashOnCashPct: x.cashOnCashPct, totalRoiYr1Pct: roi1(s), capRatePct: x.capRatePct, lenderDscr: x.lenderDscr, grossMo: x.grossMo }
+    : { cashFlowMo: null, cashOnCashPct: null, totalRoiYr1Pct: null, capRatePct: null, lenderDscr: null, grossMo: 0 };
   return {
     id: currentDealId,
     address: (property && property.facts && property.facts.formattedAddress) || (property && property.address) || $('#propTitle').textContent,
-    inputs: deal, property, summary: { price: deal.price, ltr: pick(r.ltr), str: pick(r.str), coliving: pick(r.coliving) },
+    inputs: deal, property, summary: { price: deal.price, ltr: pick(r.ltr, 'ltr'), str: pick(r.str, 'str'), coliving: pick(r.coliving, 'coliving') },
   };
 }
 
@@ -839,6 +952,7 @@ async function openDeal(id) {
   startAnalysis(body.property || null);
   deal = Object.assign(clone(RentIQ.DEFAULTS), body.inputs);
   deal.growth = { ...GROWTH_DEFAULTS, ...(deal.growth || {}) };
+  deal.tax = { ...TAX_DEFAULTS, ...(deal.tax || {}) };
   baseline = clone(deal); currentDealId = body.id; taxEstimated = false;
   $('#propTitle').textContent = body.address || $('#propTitle').textContent;
   $('#priceWarn').classList.add('hidden');

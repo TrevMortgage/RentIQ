@@ -295,7 +295,8 @@ async function admin(req, res, url) {
 }
 
 // ---------- static ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
 function serveStatic(req, res, url) {
   let rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
   if (rel === 'usda') rel = 'usda.html';
@@ -305,7 +306,10 @@ function serveStatic(req, res, url) {
   if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     return send(res, 404, 'Not found', 'text/plain');
   }
-  return send(res, 200, fs.readFileSync(file), MIME[path.extname(file)] || 'application/octet-stream');
+  const ext = path.extname(file);
+  // HTML revalidates every time so deploys show up at once; images and text files can be cached for a day.
+  const cache = ext === '.html' ? 'no-cache' : 'public, max-age=86400';
+  return send(res, 200, fs.readFileSync(file), MIME[ext] || 'application/octet-stream', { 'Cache-Control': cache });
 }
 
 const server = http.createServer(async (req, res) => {
