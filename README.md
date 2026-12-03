@@ -51,6 +51,17 @@ Behind an HTTP proxy, add `NODE_USE_ENV_PROXY=1` (Node 22.21+).
 - Leaflet loads only when a map is needed, which keeps the landing page light.
 - Regenerate `og.jpg` / `apple-touch-icon.png` after a brand change (Playwright screenshot of an HTML card).
 
+## Property facts and rent cross-check
+
+Public-record facts (beds, baths, sq ft) are often stale: additions, finished bonus rooms, and basements are frequently missing. RentCast's value and rent estimates use these facts to choose comps, so a 4-bed, 3,500 sf home recorded as 3 bed, 2,500 sf gets estimates that are too low.
+
+- **Correct details.** Users can fix beds, baths, heated sq ft, and type. `/api/property?address=…&beds=&baths=&sqft=&type=` re-runs both RentCast estimates with those attributes (2 new API calls; cached after that). The UI shows what the public record said.
+- **Rent cross-check** (`/api/rentcheck`), loaded after every lookup:
+  - *Nearby rental listings*: one RentCast `/listings/rental/long-term` call (6-mile radius, cached), filtered to the same kind of home within ±25% sq ft and ±1 bedroom, seen within 12 months, and weighted by distance, recency, and size. The rent is a weighted rent per sq ft times the subject's sq ft. If fewer than 3 similar listings are found, no estimate is shown. Every comp is listed.
+  - *HUD Small Area Fair Market Rent* by ZIP and bedroom count. HUD sets it near the 40th percentile of gross rent (including utilities), so it serves as a floor, not as market rent. Set `HUD_API_TOKEN` (free at https://www.huduser.gov/portal/dataset/fmr-api.html) to turn it on. The county comes from the Census geocoder, which needs no key.
+  - A warning appears when the listing comps and the automated estimate differ by 12% or more.
+- Not yet built: automatic verification against county CAMA records (Mecklenburg, Union, and others). The county GIS services couldn't be reached from the development sandbox, so their field names are unverified.
+
 ## Sign-in (email links)
 
 Signing up creates the account and signs that browser in (180-day cookie). Signing in on another device uses a one-time emailed link that expires in 20 minutes; there are no passwords. An unauthenticated signup with an email that already exists never signs in or changes that account: it emails the owner a link instead.

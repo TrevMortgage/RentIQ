@@ -22,5 +22,7 @@ services:
         sync: false
       - key: LEAD_WEBHOOK_URL     # optional: Google Sheets Apps Script URL (see docs/google-sheets-leads.gs)
         sync: false
+      - key: HUD_API_TOKEN        # optional: free HUD USER token; adds HUD fair market rent to the rent cross-check
+        sync: false
       - key: FREE_LOOKUPS
         value: "3"

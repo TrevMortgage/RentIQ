@@ -22,6 +22,8 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const usda = new Checker(DATA_DIR);
 const { floodZone } = require('./lib/flood');
 const mailer = require('./lib/mailer');
+const rentcomps = require('./lib/rentcomps');
+const hud = require('./lib/hud');
 // Base URL for links in emails. Never derived from the request's Host header (that would let anyone forge links).
 const APP_URL = (process.env.APP_URL || 'https://rentiqapp.com').replace(/\/$/, '');
 
@@ -211,7 +213,10 @@ async function api(req, res, url, ctx) {
     if (db.enabled() && !ctx.lead && !(await db.hasLookedUp(ctx.visitorId, address))) {
       if ((await db.distinctLookups(ctx.visitorId)) >= FREE_LOOKUPS) throw httpError(401, 'signup_required');
     }
-    const r = await rentcast.lookupProperty(address);
+    // Optional corrections to the public record; they re-run the value and rent estimates.
+    const q = (k) => url.searchParams.get(k);
+    const overrides = { bedrooms: q('beds'), bathrooms: q('baths'), squareFootage: q('sqft'), propertyType: q('type') };
+    const r = await rentcast.lookupProperty(address, { overrides });
     if (!r.facts && !r.value && !r.rent) throw httpError(404, "Couldn't find that address. Include city, state, and ZIP.");
     if (db.enabled()) await db.recordLookup(ctx.visitorId, ctx.lead && ctx.lead.id, address);
     if (r.facts && r.facts.latitude) r.usda = usda.classifyPoint(r.facts.longitude, r.facts.latitude);
@@ -279,6 +284,24 @@ async function api(req, res, url, ctx) {
     if (!/^\d{5}$/.test(zip)) throw httpError(400, 'Provide a 5-digit ZIP code.');
     const m = await rentcast.marketStats(zip);
     return m ? send(res, 200, m) : send(res, 404, { error: 'No market data for that ZIP.' });
+  }
+  // Rent cross-checks: our own listing-comps estimate (1 cached RentCast call) + HUD SAFMR (free).
+  if (p === '/api/rentcheck' && req.method === 'GET') {
+    if (process.env.ACCESS_CODE && !safeEqual(req.headers['x-access-code'] || '', process.env.ACCESS_CODE)) {
+      throw httpError(401, 'access_code_required');
+    }
+    if (rateLimited(ctx.ip, 'rentcheck', 8)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    const q = (k) => url.searchParams.get(k);
+    const lat = Number(q('lat')), lng = Number(q('lng'));
+    if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || !lat || !lng) throw httpError(400, 'Provide lat and lng.');
+    const o = rentcast.cleanOverrides({ bedrooms: q('beds'), bathrooms: q('baths'), squareFootage: q('sqft'), propertyType: q('type') });
+    const zip = /^\d{5}$/.test(q('zip') || '') ? q('zip') : null;
+    const subject = { latitude: lat, longitude: lng, formattedAddress: clean(q('address'), 200), ...o };
+    const [comps, fmr] = await Promise.all([
+      rentcomps.rentCompsCheck(rentcast, subject).catch((e) => { console.error('rentcomps', e.message); return { estimate: null, reason: 'unavailable' }; }),
+      hud.safmr({ ...subject, zipCode: zip }).catch((e) => { console.error('hud', e.message); return null; }),
+    ]);
+    return send(res, 200, { comps, hud: fmr, hudConfigured: hud.configured() });
   }
   if (p === '/api/flood' && req.method === 'GET') {
     if (rateLimited(ctx.ip, 'flood', 20)) throw httpError(429, 'Too many requests. Try again in a minute.');
