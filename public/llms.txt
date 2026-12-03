@@ -6,7 +6,7 @@
 
 - Cash-on-cash return = annual pre-tax cash flow / total cash invested (down payment + closing costs + points + rehab + furnishing/setup).
 - Total ROI (year 1) = (cash flow + loan principal paydown + appreciation + tax savings from depreciation) / total cash invested.
-- Lender DSCR = qualifying monthly rent / monthly PITIA (principal, interest, taxes, insurance, HOA). Short-term rentals: 75% of projected gross revenue counts by default (adjustable). Co-living: long-term market rent by default, because most DSCR lenders do not count room-by-room income.
+- Lender DSCR = qualifying monthly rent / monthly PITIA (principal, interest, taxes, insurance, HOA). Minimums vary by program: many price best at 1.0-1.25+, some allow about 0.75, and no-ratio options exist. Short-term rentals: 75% of projected gross revenue counts by default (adjustable). Co-living: long-term market rent by default, because most DSCR lenders do not count room-by-room income.
 - Cap rate = annual net operating income / (price + rehab + setup costs).
 - Net operating income = gross income - vacancy - operating expenses (taxes, insurance, HOA, management, maintenance, capital reserves, utilities, platform fees, cleaning).
 - Break-even rent = monthly income at which cash flow is $0.
