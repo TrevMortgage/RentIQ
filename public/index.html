@@ -30,7 +30,7 @@
 <style>
   :root {
     color-scheme: light;
-    --bg:#f4f6fb; --bg2:#eaeef7; --card:#ffffff; --ink:#0f172a; --ink2:#334155; --muted:#64748b; --line:#e2e8f0;
+    --bg:#f4f6fb; --bg2:#eaeef7; --card:#ffffff; --ink:#0f172a; --ink2:#334155; --muted:#526077; --line:#e2e8f0;
     --accent:#3b5bdb; --accent2:#0ea5a4; --accent-ink:#ffffff; --accent-soft:#eef2ff;
     --pos:#15803d; --pos-soft:#dcfce7; --neg:#b91c1c; --neg-soft:#fee2e2; --warn:#92400e; --warn-soft:#fef3c7;
     --chip:#f1f5f9; --shadow:0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06);
@@ -64,22 +64,45 @@
   .hero.compact { padding-bottom:20px; }
   .wrap { max-width:1200px; margin:0 auto; }
   .nav { display:flex; align-items:center; gap:14px; }
-  .logo { font-weight:800; font-size:1.35rem; letter-spacing:-.03em; display:flex; align-items:center; gap:8px; }
+  .logo { color:inherit; text-decoration:none; font-weight:800; font-size:1.35rem; letter-spacing:-.03em; display:flex; align-items:center; gap:8px; }
   .logo i { width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,#60a5fa,#2dd4bf); display:inline-block; position:relative; }
   .logo i::after { content:""; position:absolute; left:7px; top:13px; width:14px; height:8px; border:2.5px solid #0b1020; border-top:0; border-right:0; transform:rotate(-45deg) skew(-8deg); opacity:.85; }
   .logo span { color:#93c5fd; } .logo b { font-weight:800; }
   .acct { margin-left:auto; display:flex; gap:14px; align-items:center; font-size:.9rem; }
-  .acct span { opacity:.85; }
-  .acct .linkbtn { color:var(--hero-ink); opacity:.9; }
-  .hero h1 { font-size:clamp(1.6rem, 4vw, 2.5rem); line-height:1.15; letter-spacing:-.03em; margin:30px 0 8px; font-weight:800; max-width:760px; }
-  .hero p.lede { margin:0 0 20px; opacity:.8; max-width:640px; }
-  .hero.compact h1, .hero.compact p.lede, .hero.compact .chips { display:none; }
+  .hero .acct .who { color:#cbd5e1; font-size:.88rem; }
+  .hero .acct button.linkbtn { background:none; color:#e2e8f0; padding:8px 4px; font-weight:600; border-radius:6px; }
+  .hero .acct button.linkbtn:hover { color:#fff; text-decoration:underline; text-underline-offset:4px; }
+  .hero .acct button.pill { background:#fff; color:#1e293b; padding:8px 16px; border-radius:999px; font-size:.86rem; }
+  @media (max-width:520px) { .acct { gap:10px; } .hero .acct .who { display:none; } .hero .acct button.pill { padding:7px 12px; } }
+  .hero { padding-bottom:56px; }
+  .hero-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:48px; align-items:center; }
+  .eyebrow-pill { display:inline-block; margin:34px 0 0; font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; padding:5px 12px; border-radius:999px; background:rgba(147,197,253,.14); color:#bfdbfe; border:1px solid rgba(147,197,253,.3); }
+  .hero h1 { font-size:clamp(1.8rem, 4.4vw, 3rem); line-height:1.08; letter-spacing:-.035em; margin:14px 0 12px; font-weight:800; max-width:720px; }
+  .hero h1 .hl { background:linear-gradient(90deg,#93c5fd,#5eead4); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero p.lede { margin:0 0 22px; color:#cbd5e1; font-size:1.05rem; max-width:620px; }
+  .trust { list-style:none; padding:0; margin:14px 0 0; display:flex; gap:8px 20px; flex-wrap:wrap; font-size:.86rem; color:#cbd5e1; }
+  .trust li::before { content:"✓"; color:#5eead4; font-weight:800; margin-right:7px; }
+  .preview { background:var(--card); color:var(--ink); border-radius:20px; padding:20px; box-shadow:0 30px 60px rgba(2,6,23,.35); transform:rotate(1.2deg); }
+  .pv-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .pv-row { display:flex; justify-content:space-between; align-items:center; padding:11px 12px; border-radius:12px; background:var(--chip); margin-top:8px; font-size:.92rem; }
+  .pv-row.best { background:var(--card); box-shadow:inset 0 0 0 2px var(--accent); }
+  .pv-row em { font-style:normal; margin-left:6px; }
+  .pv-kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .pv-kpis div { border:1px solid var(--line); border-radius:12px; padding:8px 10px; } .pv-kpis small { display:block; color:var(--muted); font-size:.72rem; } .pv-kpis b { font-size:1.05rem; }
+  .pv-foot { margin-top:12px; font-size:.85rem; color:var(--muted); } .pv-foot b { color:var(--ink); }
+  @media (max-width:980px) { .hero-grid { grid-template-columns:1fr; } .preview { display:none; } }
+  .hero.compact { padding-bottom:24px; }
+  .hero.compact .eyebrow-pill, .hero.compact h1, .hero.compact p.lede, .hero.compact .trust, .hero.compact .preview { display:none; }
+  .hero.compact .hero-grid { grid-template-columns:1fr; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   .hero.compact form.search { margin-top:16px; }
   form.search { display:flex; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); padding:8px; border-radius:16px; backdrop-filter:blur(6px); }
   form.search input { flex:1 1 280px; min-width:0; padding:13px 14px; font:inherit; font-size:1rem; border:0; border-radius:10px; background:#fff; color:#0f172a; }
   form.search input:focus { outline:3px solid #93c5fd; }
   .hero .chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; font-size:.82rem; }
   .hero .chips span { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.15); padding:4px 10px; border-radius:999px; }
+  @media (max-width:520px) { form.search button { flex:1 1 100%; } }
+  .hero .manual-row { margin:10px 0 0; } .hero .manual-row .linkbtn { background:none; color:#e2e8f0; padding:0; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
   .hero .err { color:#fecaca; } .hero .hint { color:rgba(248,250,252,.75); margin-top:10px; }
 
   button { font:inherit; font-weight:600; padding:11px 18px; font-size:.93rem; border:0; border-radius:10px; background:var(--accent); color:var(--accent-ink); cursor:pointer; transition:transform .05s, filter .15s; }
@@ -158,6 +181,7 @@
   .kpi b { font-size:1.2rem; letter-spacing:-.01em; font-variant-numeric: tabular-nums; }
   .kpi em { display:block; font-style:normal; font-size:.72rem; color:var(--muted); margin-top:2px; }
   .kpi.wide { grid-column:1 / -1; }
+  #kpis { grid-template-columns:repeat(3,1fr); } @media (max-width:560px) { #kpis { grid-template-columns:repeat(2,1fr); } }
   table { width:100%; border-collapse:collapse; font-size:.88rem; font-variant-numeric: tabular-nums; }
   td, th { padding:6px 0; border-bottom:1px solid var(--line); text-align:left; }
   td:last-child, th:last-child { text-align:right; }
@@ -198,9 +222,31 @@
   .faq .qa + .qa { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
   .faq p { margin:0; color:var(--ink2); font-size:.92rem; }
   .empty { text-align:center; padding:28px 16px; }
-  .features { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; margin-top:22px; }
+  .features { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:22px; }
+  @media (max-width:980px) { .features { grid-template-columns:repeat(2,1fr); } } @media (max-width:560px) { .features { grid-template-columns:1fr; } }
   .features .card h2 { font-size:.98rem; margin-bottom:6px; } .features .card p { margin:0; color:var(--muted); font-size:.88rem; }
-  .features .ico { width:34px; height:34px; border-radius:10px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; font-weight:800; margin-bottom:10px; }
+  .features .ico { width:40px; height:40px; border-radius:12px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; margin-bottom:12px; }
+  .features .ico svg, .sent-ico svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sources { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px 26px; margin:28px 0 0; color:var(--muted); font-size:.85rem; }
+  .sources b { color:var(--ink2); font-weight:700; letter-spacing:.01em; }
+  .steps { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  @media (max-width:820px) { .steps { grid-template-columns:1fr; } }
+  .steps h3 { text-transform:none; letter-spacing:-.01em; font-size:1rem; color:var(--ink); margin:10px 0 4px; }
+  .steps p { margin:0; color:var(--muted); font-size:.9rem; }
+  .steps .num { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--accent); color:var(--accent-ink); font-weight:700; font-size:.9rem; }
+  .cta-band { margin-top:36px; background:linear-gradient(135deg,var(--hero1),var(--hero2)); color:#f8fafc; border-radius:20px; padding:28px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; }
+  .cta-band h2 { font-size:1.35rem; margin:0 0 4px; } .cta-band p { margin:0; color:#cbd5e1; }
+  .cta-band button { background:#fff; color:#1e293b; }
+  .perks { list-style:none; padding:0; margin:4px 0 6px; display:grid; gap:4px; font-size:.86rem; color:var(--ink2); }
+  .perks li::before { content:"✓"; color:var(--pos); font-weight:800; margin-right:8px; }
+  .opt { color:var(--muted); font-weight:400; }
+  .switch { text-align:center; margin:14px 0 0; font-size:.88rem; color:var(--muted); }
+  .hint.fine { text-align:center; margin:8px 0 0; font-size:.75rem; }
+  .sent-ico { width:48px; height:48px; border-radius:14px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; margin-bottom:10px; }
+  #sentPanel p { color:var(--ink2); }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--ink); color:var(--card); padding:11px 18px; border-radius:12px; font-size:.9rem; font-weight:500; box-shadow:var(--shadow); z-index:50; max-width:calc(100vw - 32px); }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .hero :focus-visible { outline-color:#93c5fd; }
 
   dialog { border:1px solid var(--line); border-radius:16px; padding:22px; background:var(--card); color:var(--ink); width:min(460px, calc(100vw - 32px)); box-shadow:0 24px 60px rgba(0,0,0,.3); }
   dialog::backdrop { background:rgba(15,23,42,.55); backdrop-filter:blur(2px); }
@@ -213,7 +259,7 @@
   #myDeals { margin-top:16px; }
 
   @media print {
-    .hero form.search, .actions, button, .acct, #myDeals, .hero .hint, dialog, #marketLoad, .mapcard { display:none !important; }
+    .hero form.search, .actions, button, .acct, #myDeals, .hero .hint, dialog, #marketLoad, .mapcard, .preview, .cta-band, #learn, .trust, .toast { display:none !important; }
     body { background:#fff; } .hero { background:#fff; color:#000; padding:0; } .card { box-shadow:none; break-inside: avoid; }
     .g-main { grid-template-columns:1fr; }
   }
@@ -222,20 +268,34 @@
 <body>
 <header class="hero" id="hero">
   <div class="wrap">
-    <nav class="nav">
-      <div class="logo"><i aria-hidden="true"></i><b>Rent<span>IQ</span></b></div>
+    <nav class="nav" aria-label="Account">
+      <a class="logo" href="/" aria-label="RentIQ home"><i aria-hidden="true"></i><b>Rent<span>IQ</span></b></a>
       <div class="acct" id="acct"></div>
     </nav>
-    <h1>Rental property calculator: know what a rental will really earn before you offer.</h1>
-    <p class="lede">Long-term, short-term, and rent-by-the-room cash flow side by side, with cash-on-cash, total ROI, lender DSCR, break-even, max offer price, and hold-period returns.</p>
-    <form class="search" id="search">
-      <input id="addr" autocomplete="street-address" placeholder="Property address, e.g. 269 Johnson Dairy Rd, Mooresville, NC 28115" required>
-      <button id="go" type="submit">Analyze</button>
-      <button type="button" class="ghost" id="manual">Enter manually</button>
-    </form>
-    <p class="err hidden" id="err"></p>
-    <p class="hint" id="freeLeft"></p>
-    <div class="chips"><span>Rent &amp; value comps</span><span>Lender DSCR</span><span>Break-even &amp; max offer</span><span>10-year IRR</span><span>Flood zone</span><span>ZIP market trends</span></div>
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow-pill">Free rental property calculator</p>
+        <h1>Know what any rental will really earn <span class="hl">before you make an offer.</span></h1>
+        <p class="lede">Compare long-term, Airbnb, and rent-by-the-room cash flow on one screen, with cash-on-cash, total ROI, lender DSCR, and the most you should pay.</p>
+        <form class="search" id="search" role="search">
+          <label class="sr-only" for="addr">Property address</label>
+          <input id="addr" autocomplete="street-address" placeholder="Enter any property address" required>
+          <button id="go" type="submit">Analyze property</button>
+        </form>
+        <p class="hint manual-row">No address yet? <button type="button" class="linkbtn" id="manual">Enter the numbers manually</button></p>
+        <p class="err hidden" id="err" role="alert"></p>
+        <p class="hint" id="freeLeft"></p>
+        <ul class="trust"><li>Free to start</li><li>Real rent &amp; value comps</li><li>Results in seconds</li></ul>
+      </div>
+      <div class="preview" aria-hidden="true">
+        <div class="pv-head"><span class="eyebrow">Example analysis</span><span class="badge">3 bd · 2 ba · NC</span></div>
+        <div class="pv-row"><span>Long-term rental</span><b class="neg">-$212/mo</b></div>
+        <div class="pv-row best"><span>Short-term rental <em class="badge good">Best</em></span><b class="pos">+$887/mo</b></div>
+        <div class="pv-row"><span>Co-living</span><b class="pos">+$140/mo</b></div>
+        <div class="pv-kpis"><div><small>Cash-on-cash</small><b>8.7%</b></div><div><small>Total ROI</small><b>22.5%</b></div><div><small>Lender DSCR</small><b>1.39</b></div></div>
+        <div class="pv-foot">Max offer for your targets: <b>$412,000</b></div>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -246,12 +306,19 @@
   </section>
 
   <section id="intro">
+    <p class="sources">Built on data from <b>RentCast</b><b>FEMA flood maps</b><b>USDA</b></p>
     <div class="features">
-      <div class="card"><div class="ico">3×</div><h2>Three strategies, one screen</h2><p>Compare long-term, short-term, and co-living cash flow on the same purchase.</p></div>
-      <div class="card"><div class="ico">÷</div><h2>Lender-style DSCR</h2><p>Qualifying income over PITIA, the way DSCR lenders size investor loans.</p></div>
-      <div class="card"><div class="ico">$</div><h2>Max offer price</h2><p>The highest price that still hits your cash-flow and DSCR targets.</p></div>
-      <div class="card"><div class="ico">↗</div><h2>Hold-period returns</h2><p>Equity, cash flow, IRR, and equity multiple over the years you plan to hold.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></div><h2>Three strategies, one screen</h2><p>See long-term, Airbnb, and rent-by-the-room cash flow on the same purchase, and which one wins.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0L5 7zm14 0-3 7a4 4 0 0 0 6 0l-3-7z"/></svg></div><h2>Lender-style DSCR</h2><p>Qualifying rent divided by the full payment, the way DSCR lenders size investor loans.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9z"/><circle cx="8" cy="8" r="1.5"/></svg></div><h2>Your max offer price</h2><p>The highest price that still hits your cash-flow and DSCR targets, before you write the offer.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div><h2>Total ROI, not just cash flow</h2><p>Loan paydown, appreciation, and depreciation tax savings, plus IRR over your hold period.</p></div>
     </div>
+    <div class="section-title"><h2>How it works</h2></div>
+    <ol class="steps">
+      <li class="card"><span class="num">1</span><h3>Enter an address</h3><p>RentIQ pulls property facts, a rent estimate, a value estimate, comps, and the flood zone.</p></li>
+      <li class="card"><span class="num">2</span><h3>Add your numbers</h3><p>Enter your own rate, price, and expenses. Every assumption is editable and every result updates instantly.</p></li>
+      <li class="card"><span class="num">3</span><h3>Save, print, or get financing</h3><p>Save deals to compare later, print a PDF for partners, or send the deal to a licensed loan officer.</p></li>
+    </ol>
   </section>
 
   <section id="app" class="hidden">
@@ -299,7 +366,7 @@
 
       <div class="grid" style="gap:16px">
         <section class="card" id="detail" data-s="ltr">
-          <div class="detail-head"><h2 id="detailTitle">Long-term rental</h2><button type="button" class="soft fin">Talk to a loan officer about financing this</button></div>
+          <div class="detail-head"><h2 id="detailTitle">Long-term rental</h2><button type="button" class="fin">Talk to a loan officer about this deal <span aria-hidden="true">→</span></button></div>
           <div class="kpis" id="kpis"></div>
           <div id="roiBox"></div>
           <h3>Investor metrics</h3>
@@ -368,6 +435,11 @@
     <p class="hint" style="margin-top:12px">Built by a licensed North Carolina mortgage loan officer for investors and their agents. Updated December 2026.</p>
   </section>
 
+  <section class="cta-band" id="ctaBand">
+    <div><h2>Run your first analysis free</h2><p>Enter any address and see all three strategies in seconds.</p></div>
+    <button type="button" id="ctaGo">Analyze a property</button>
+  </section>
+
   <footer>
     <p><strong>Estimates only.</strong> Property data, long-term rent and value estimates, and ZIP market statistics come from RentCast. Flood zones come from FEMA's National Flood Hazard Layer and are not a flood determination. Short-term and co-living figures, growth rates, and projections are based on the numbers you enter. This is not an appraisal, a loan approval, or a commitment to lend. Lender DSCR results are illustrations; each lender sets its own rules for qualifying income. Check zoning, HOA, and local rental rules before buying.</p>
     <p id="brand"></p>
@@ -375,19 +447,41 @@
 </div>
 </main>
 
-<dialog id="signupDlg">
-  <form id="signupForm" method="dialog">
-    <h2>Create your free RentIQ account</h2>
-    <p class="hint" id="signupWhy">Save deals, print reports, and keep analyzing properties.</p>
-    <label>Name<input name="name" autocomplete="name" required maxlength="100"></label>
-    <label>Email<input name="email" type="email" autocomplete="email" required maxlength="200"></label>
-    <label>Phone (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="20"></label>
-    <label class="consent"><input type="checkbox" name="contactConsent"><span id="consentText"></span></label>
-    <p class="err hidden" id="signupErr"></p>
-    <div class="row"><button type="button" class="ghost" data-close>Cancel</button><button type="submit">Continue</button></div>
-    <p class="hint" id="privacyLink" style="margin-top:10px"></p>
-  </form>
+<dialog id="signupDlg" aria-label="Your RentIQ account">
+  <div id="signupPanel">
+    <form id="signupForm" method="dialog">
+      <h2>Create your free account</h2>
+      <p class="hint" id="signupWhy">Save deals, print reports, and keep analyzing properties.</p>
+      <ul class="perks"><li>Keep analyzing properties</li><li>Save and compare deals</li><li>Print or share PDF reports</li></ul>
+      <label>Name<input name="name" autocomplete="name" required maxlength="100"></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required maxlength="200"></label>
+      <label>Phone <span class="opt">(optional)</span><input name="phone" type="tel" autocomplete="tel" maxlength="20"></label>
+      <label class="consent"><input type="checkbox" name="contactConsent"><span id="consentText"></span></label>
+      <p class="err hidden" id="signupErr" role="alert"></p>
+      <div class="row"><button type="button" class="ghost" data-close>Not now</button><button type="submit">Create free account</button></div>
+      <p class="switch">Already have an account? <button type="button" class="linkbtn" data-auth="login">Log in</button></p>
+      <p class="hint fine">No password needed. <span id="privacyLink"></span></p>
+    </form>
+  </div>
+  <div id="loginPanel" hidden>
+    <form id="loginForm" method="dialog">
+      <h2>Log in to RentIQ</h2>
+      <p class="hint">Enter the email you signed up with. We'll send a one-time sign-in link, so there's no password to remember.</p>
+      <label>Email<input name="email" type="email" autocomplete="email" required maxlength="200"></label>
+      <p class="err hidden" id="loginErr" role="alert"></p>
+      <div class="row"><button type="button" class="ghost" data-close>Cancel</button><button type="submit">Email me a sign-in link</button></div>
+      <p class="switch">New to RentIQ? <button type="button" class="linkbtn" data-auth="signup">Create a free account</button></p>
+    </form>
+  </div>
+  <div id="sentPanel" hidden>
+    <div class="sent-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg></div>
+    <h2>Check your email</h2>
+    <p id="sentMsg"></p>
+    <p class="hint">The link works once and expires in 20 minutes. If you don't see it, check spam or promotions.</p>
+    <div class="row"><button type="button" class="ghost" data-auth="login">Use a different email</button><button type="button" data-close>Done</button></div>
+  </div>
 </dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <dialog id="finDlg">
   <form id="finForm" method="dialog">
@@ -816,8 +910,9 @@ function startAnalysis(p) {
 
   $('#hero').classList.add('compact');
   $('#intro').classList.add('hidden');
+  $('#ctaBand').classList.add('hidden');
   $('#propTitle').textContent = f.formattedAddress || (p ? p.address : 'Manual analysis');
-  const fact = (label, v) => `<div class="fact"><b>${v ?? '—'}</b><small>${label}</small></div>`;
+  const fact = (label, v) => v == null || v === '' ? '' : `<div class="fact"><b>${v}</b><small>${label}</small></div>`;
   $('#facts').innerHTML = p ? [
     fact('Beds / baths', f.bedrooms != null ? `${f.bedrooms} / ${f.bathrooms ?? '?'}` : null),
     fact('Living area', f.squareFootage ? f.squareFootage.toLocaleString() + ' sf' : null),
@@ -868,46 +963,88 @@ async function refreshMe() {
   $('#privacyLink').innerHTML = me.privacyPolicyUrl ? `<a href="${esc(me.privacyPolicyUrl)}" target="_blank" rel="noopener">Privacy policy</a>` : '';
   const acct = $('#acct');
   if (!me.accountsEnabled) acct.innerHTML = '';
-  else if (me.lead) acct.innerHTML = `<span>${esc(me.lead.name)}</span><button class="linkbtn" id="myDealsBtn">My deals</button><button class="linkbtn" id="logoutBtn">Log out</button>`;
-  else acct.innerHTML = `<button class="linkbtn" id="signinBtn">Create free account</button>`;
-  $('#freeLeft').textContent = me.freeLookupsLeft != null
-    ? (me.freeLookupsLeft > 0 ? `${me.freeLookupsLeft} free ${me.freeLookupsLeft === 1 ? 'lookup' : 'lookups'} left. Create a free account for more.` : 'Create a free account to keep analyzing properties.')
+  else if (me.lead) acct.innerHTML = `<span class="who">Hi, ${esc(me.lead.name.split(' ')[0])}</span><button class="linkbtn" id="myDealsBtn">My deals</button><button class="linkbtn" id="logoutBtn">Log out</button>`;
+  else acct.innerHTML = `<button class="linkbtn" id="loginBtn">Log in</button><button class="pill" id="signinBtn">Create free account</button>`;
+  const left = me.freeLookupsLeft;
+  $('#freeLeft').textContent = left != null
+    ? (left > 0 ? `${left} free ${left === 1 ? 'analysis' : 'analyses'} left. A free account lets you keep going and save deals.` : 'Create a free account to keep analyzing properties.')
     : '';
 }
 
 document.addEventListener('click', async (e) => {
   const t = e.target;
-  if (t.id === 'signinBtn') ensureSignedIn('Create a free account to save deals and print reports.');
+  if (t.id === 'signinBtn') ensureSignedIn('Save deals, print reports, and keep analyzing properties.');
+  if (t.id === 'loginBtn') ensureSignedIn(null, 'login');
+  if (t.closest('[data-auth]')) authMode(t.closest('[data-auth]').dataset.auth);
+  if (t.id === 'ctaGo') { window.scrollTo({ top: 0, behavior: 'smooth' }); $('#addr').focus({ preventScroll: true }); }
   if (t.id === 'logoutBtn') { await api('/api/logout', { method: 'POST' }); $('#myDeals').classList.add('hidden'); await refreshMe(); }
   if (t.id === 'myDealsBtn') showDeals();
-  if (t.matches('[data-close]')) t.closest('dialog').close('cancel');
-  if (t.matches('.fin')) requestFinancing(t.closest('[data-s]').dataset.s);
+  if (t.closest('[data-close]')) t.closest('dialog').close('cancel');
+  if (t.closest('.fin')) requestFinancing(t.closest('[data-s]').dataset.s);
   if (t.matches('[data-open-deal]')) openDeal(Number(t.dataset.openDeal));
   if (t.matches('[data-del-deal]')) { if (confirm('Delete this saved deal?')) { await api('/api/deals/' + t.dataset.delDeal, { method: 'DELETE' }); showDeals(); } }
 });
 
 // Resolves true once the visitor has an account (shows the signup dialog if needed).
-function ensureSignedIn(reason) {
+function authMode(mode) {
+  $('#signupPanel').hidden = mode !== 'signup';
+  $('#loginPanel').hidden = mode !== 'login';
+  $('#sentPanel').hidden = mode !== 'sent';
+  $('#signupErr').classList.add('hidden'); $('#loginErr').classList.add('hidden');
+  const focus = mode === 'signup' ? '#signupForm [name=name]' : mode === 'login' ? '#loginForm [name=email]' : null;
+  if (focus) setTimeout(() => $(focus).focus(), 0);
+}
+function showSent(text) { $('#sentMsg').textContent = text; authMode('sent'); }
+function formErr(id, text) { $(id).textContent = text; $(id).classList.remove('hidden'); }
+
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+
+// Resolves true once the visitor has an account (shows the account dialog if needed).
+// mode 'login' emails a sign-in link instead; that path resolves false (the user returns through the link).
+function ensureSignedIn(reason, mode = 'signup') {
   if (me.lead) return Promise.resolve(true);
   if (!me.accountsEnabled) { alert('Accounts are not available yet.'); return Promise.resolve(false); }
   const dlg = $('#signupDlg');
   $('#signupWhy').textContent = reason || 'Save deals, print reports, and keep analyzing properties.';
-  $('#signupErr').classList.add('hidden');
   dlg.returnValue = '';
-  dlg.showModal();
+  authMode(mode);
+  if (!dlg.open) dlg.showModal();
   return new Promise((resolve) => {
-    const form = $('#signupForm');
+    const form = $('#signupForm'), loginForm = $('#loginForm');
     const onSubmit = async (ev) => {
       ev.preventDefault();
-      const fd = new FormData(form);
-      const { res, body } = await api('/api/signup', { method: 'POST', body: {
-        name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone'),
-        contactConsent: fd.get('contactConsent') === 'on', source: 'gate' } });
-      if (!res.ok) { $('#signupErr').textContent = body.error || 'Could not create account.'; $('#signupErr').classList.remove('hidden'); return; }
-      form.removeEventListener('submit', onSubmit); dlg.close('ok'); await refreshMe(); resolve(true);
+      const fd = new FormData(form), email = String(fd.get('email') || '').trim();
+      const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+      try {
+        const { res, body } = await api('/api/signup', { method: 'POST', body: {
+          name: fd.get('name'), email, phone: fd.get('phone'), contactConsent: fd.get('contactConsent') === 'on', source: 'gate' } });
+        if (res.status === 409 && body.error === 'account_exists') {
+          if (body.linkSent) return showSent(`${email} already has a RentIQ account, so we emailed a sign-in link to that address.`);
+          return formErr('#signupErr', me.emailLogin
+            ? "That email already has an account, but we couldn't send a sign-in link. Try Log in in a minute."
+            : "That email already has an account. Sign-in by email isn't turned on yet; contact us and we'll help.");
+        }
+        if (!res.ok) return formErr('#signupErr', body.error || 'Could not create your account.');
+        cleanup(); dlg.close('ok'); await refreshMe(); toast('Welcome to RentIQ. Your account is ready.'); resolve(true);
+      } finally { btn.disabled = false; }
     };
+    const onLogin = async (ev) => {
+      ev.preventDefault();
+      const email = String(new FormData(loginForm).get('email') || '').trim();
+      const btn = loginForm.querySelector('[type=submit]'); btn.disabled = true;
+      try {
+        const { res, body } = await api('/api/login', { method: 'POST', body: { email } });
+        if (res.ok) return showSent(`If ${email} has a RentIQ account, a sign-in link is on its way.`);
+        formErr('#loginErr', body.error === 'email_login_unavailable' ? "Email sign-in isn't turned on yet." : (body.error || 'Could not send the link.'));
+      } finally { btn.disabled = false; }
+    };
+    const cleanup = () => { form.removeEventListener('submit', onSubmit); loginForm.removeEventListener('submit', onLogin); };
     form.addEventListener('submit', onSubmit);
-    dlg.addEventListener('close', () => { form.removeEventListener('submit', onSubmit); if (dlg.returnValue !== 'ok') resolve(false); }, { once: true });
+    loginForm.addEventListener('submit', onLogin);
+    dlg.addEventListener('close', () => { cleanup(); if (dlg.returnValue !== 'ok') resolve(false); }, { once: true });
   });
 }
 
@@ -1022,7 +1159,12 @@ $('#search').addEventListener('submit', async (e) => {
 });
 $('#manual').addEventListener('click', () => { currentDealId = null; startAnalysis(null); });
 $('#reset').addEventListener('click', () => { deal = clone(baseline); renderInputs(); renderResults(); });
-refreshMe();
+refreshMe().then(() => {
+  if (new URLSearchParams(location.search).get('signedin')) {
+    history.replaceState(null, '', '/');
+    if (me.lead) toast(`You're signed in as ${me.lead.email}.`);
+  }
+});
 </script>
 </body>
 </html>

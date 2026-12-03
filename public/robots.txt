@@ -3,27 +3,32 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /auth
 
 # AI crawlers (explicitly allowed so answer engines can cite RentIQ)
 User-agent: GPTBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /auth
 
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /auth
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /auth
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /auth
 
 User-agent: Google-Extended
 Allow: /

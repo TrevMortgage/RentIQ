@@ -21,6 +21,9 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const usda = new Checker(DATA_DIR);
 const { floodZone } = require('./lib/flood');
+const mailer = require('./lib/mailer');
+// Base URL for links in emails. Never derived from the request's Host header (that would let anyone forge links).
+const APP_URL = (process.env.APP_URL || 'https://rentiqapp.com').replace(/\/$/, '');
 
 // ---------- helpers ----------
 const hits = new Map();
@@ -128,6 +131,7 @@ async function api(req, res, url, ctx) {
     const used = db.enabled() && !ctx.lead ? await db.distinctLookups(ctx.visitorId) : 0;
     return send(res, 200, {
       accountsEnabled: db.enabled(),
+      emailLogin: db.enabled() && mailer.configured(),
       lead: ctx.lead && { name: ctx.lead.name, email: ctx.lead.email },
       freeLookupsLeft: ctx.lead || !db.enabled() ? null : Math.max(0, FREE_LOOKUPS - used),
       consentText: compliance.contactConsentText,
@@ -146,16 +150,47 @@ async function api(req, res, url, ctx) {
     if (!EMAIL_RE.test(email)) throw httpError(400, 'Please enter a valid email.');
     if (b.phone && !phone) throw httpError(400, 'Please enter a 10-digit US phone number.');
     if (b.contactConsent && !phone) throw httpError(400, 'Add a phone number to agree to calls and texts.');
-    const lead = await db.upsertLead({
+    const source = clean(b.source, 50) || 'signup';
+    const lead = await db.createLead({
       name, email, phone, contactConsent: !!b.contactConsent, consentText: compliance.contactConsentText,
-      source: clean(b.source, 50) || 'signup', ip: ctx.ip, userAgent: clean(req.headers['user-agent'], 300),
+      source, ip: ctx.ip, userAgent: clean(req.headers['user-agent'], 300),
     });
+    if (!lead) {
+      // Email already has an account. Already signed in as that account: nothing to do.
+      if (ctx.lead && ctx.lead.email.toLowerCase() === email) return send(res, 200, { ok: true, lead: { name: ctx.lead.name, email: ctx.lead.email } });
+      // Otherwise the owner must prove the address: email a sign-in link.
+      const linkSent = await sendSignInLink(email);
+      return send(res, 409, { error: 'account_exists', linkSent });
+    }
     const token = await db.createSession(lead.id);
     res.setHeader('Set-Cookie', cookie(req, 'rq_session', token, 180));
-    notify(lead.is_new ? 'lead.created' : 'lead.returned', {
-      id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, contactConsent: lead.contact_consent,
-      source: clean(b.source, 50) || 'signup',
+    notify('lead.created', {
+      id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, contactConsent: lead.contact_consent, source,
     });
+    return send(res, 200, { ok: true, lead: { name: lead.name, email: lead.email } });
+  }
+
+  if (p === '/api/login' && req.method === 'POST') {
+    if (!db.enabled()) throw httpError(503, 'Accounts are not set up yet.');
+    if (!mailer.configured()) throw httpError(503, 'email_login_unavailable');
+    if (rateLimited(ctx.ip, 'login', 5)) throw httpError(429, 'Too many attempts. Try again in a minute.');
+    const b = await readJson(req);
+    const email = clean(b.email, 200).toLowerCase();
+    if (!EMAIL_RE.test(email)) throw httpError(400, 'Please enter a valid email.');
+    await sendSignInLink(email);
+    // Same answer whether or not the email has an account, so the form can't be used to find out who signed up.
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === '/api/auth' && req.method === 'POST') {
+    if (!db.enabled()) throw httpError(503, 'Accounts are not set up yet.');
+    if (rateLimited(ctx.ip, 'auth', 10)) throw httpError(429, 'Too many attempts. Try again in a minute.');
+    const b = await readJson(req);
+    const lead = await db.consumeLoginToken(clean(b.token, 100));
+    if (!lead) throw httpError(400, 'This sign-in link has expired or was already used. Request a new one.');
+    const token = await db.createSession(lead.id);
+    res.setHeader('Set-Cookie', cookie(req, 'rq_session', token, 180));
+    notify('lead.returned', { id: lead.id, name: lead.name, email: lead.email, source: 'sign-in link' });
     return send(res, 200, { ok: true, lead: { name: lead.name, email: lead.email } });
   }
 
@@ -272,6 +307,26 @@ function adminAuthorized(req) {
   return user === 'admin' && safeEqual(pass || '', pw);
 }
 
+// Emails a one-time sign-in link if the address has an account. Returns whether an email was sent.
+const linkSentAt = new Map();
+async function sendSignInLink(email) {
+  if (!mailer.configured()) return false;
+  const last = linkSentAt.get(email) || 0;
+  if (Date.now() - last < 60e3) return true; // at most one link per address per minute
+  linkSentAt.set(email, Date.now());
+  if (linkSentAt.size > 10000) linkSentAt.clear();
+  const lead = await db.leadByEmail(email);
+  if (!lead) return false;
+  const token = await db.createLoginToken(lead.id);
+  try {
+    await mailer.send({ to: lead.email, ...mailer.signInEmail({ name: lead.name, link: `${APP_URL}/auth?token=${token}` }) });
+    return true;
+  } catch (err) {
+    console.error('sign-in email failed:', err.message);
+    return false;
+  }
+}
+
 async function admin(req, res, url) {
   if (!adminAuthorized(req)) {
     return send(res, 401, 'Admin login required (user: admin). Set ADMIN_PASSWORD (12+ characters) to enable.',
@@ -300,6 +355,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 function serveStatic(req, res, url) {
   let rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
   if (rel === 'usda') rel = 'usda.html';
+  if (rel === 'auth') rel = 'auth.html';
   if (rel === 'admin.html') return send(res, 404, 'Not found', 'text/plain');
   if (rel === 'underwrite.js') return send(res, 200, fs.readFileSync(path.join(__dirname, 'lib/underwrite.js')), MIME['.js']);
   const file = path.normalize(path.join(PUBLIC_DIR, rel));

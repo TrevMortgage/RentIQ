@@ -50,3 +50,11 @@ Behind an HTTP proxy, add `NODE_USE_ENV_PROXY=1` (Node 22.21+).
 - `robots.txt` (search and AI crawlers allowed; `/api` and `/admin` blocked), `sitemap.xml`, and `llms.txt`.
 - Leaflet loads only when a map is needed, which keeps the landing page light.
 - Regenerate `og.jpg` / `apple-touch-icon.png` after a brand change (Playwright screenshot of an HTML card).
+
+## Sign-in (email links)
+
+Signing up creates the account and signs that browser in (180-day cookie). Signing in on another device uses a one-time emailed link that expires in 20 minutes; there are no passwords. An unauthenticated signup with an email that already exists never signs in or changes that account: it emails the owner a link instead.
+
+- `RESEND_API_KEY` and `MAIL_FROM` (e.g. `RentIQ <signin@rentiqapp.com>`): required for sign-in emails. The sending domain must be verified in Resend (it gives you DNS records to add).
+- `APP_URL` (default `https://rentiqapp.com`): base URL for links in emails. Links are never built from the request's Host header.
+- `MAIL_DEV_LOG=1`: local testing only; prints emails to the server log instead of sending.

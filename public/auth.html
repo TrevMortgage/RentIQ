@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Sign in · RentIQ</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#0f172a; --muted:#64748b; --accent:#3b5bdb; --neg:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#131a2c; --ink:#e7ecf5; --muted:#8b96b0; --accent:#8ea2ff; --neg:#f87171; } }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; padding:16px; box-sizing:border-box; }
+  .card { background:var(--card); border-radius:16px; padding:28px; max-width:400px; width:100%; box-shadow:0 8px 24px rgba(15,23,42,.08); text-align:center; }
+  .logo { font-weight:800; font-size:1.4rem; letter-spacing:-.03em; } .logo span { color:var(--accent); }
+  button, a.btn { display:inline-block; margin-top:18px; font:inherit; font-weight:600; padding:12px 22px; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; text-decoration:none; }
+  .err { color:var(--neg); } .muted { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="logo">Rent<span>IQ</span></div>
+  <p id="msg">Signing you in…</p>
+  <button id="go" type="button" hidden>Sign in to RentIQ</button>
+  <a class="btn" href="/" id="home" hidden>Back to RentIQ</a>
+</main>
+<script>
+// The token is exchanged with a POST (not on page load by the server) so email link scanners that only fetch
+// the page can't use up the one-time link.
+const token = new URLSearchParams(location.search).get('token') || '';
+history.replaceState(null, '', '/auth');
+const msg = document.getElementById('msg'), go = document.getElementById('go'), home = document.getElementById('home');
+async function signIn() {
+  go.hidden = true; msg.textContent = 'Signing you in…'; msg.className = '';
+  try {
+    const r = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+    const b = await r.json().catch(() => ({}));
+    if (r.ok) { location.replace('/?signedin=1'); return; }
+    msg.textContent = b.error || 'Something went wrong.'; msg.className = 'err'; home.hidden = false;
+  } catch (_) { msg.textContent = 'Network error. Try again.'; msg.className = 'err'; go.hidden = false; }
+}
+if (!token) { msg.textContent = 'This sign-in link is missing its code. Request a new one from RentIQ.'; msg.className = 'err'; home.hidden = false; }
+else signIn();
+go.addEventListener('click', signIn);
+</script>
+</body>
+</html>

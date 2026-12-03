@@ -37,9 +37,9 @@ fetch('/admin/data').then((r) => r.json()).then(({ leads, finance }) => {
   document.getElementById('fin').innerHTML = '<tr><th>When</th><th>Name</th><th>Email</th><th>Phone</th><th>Call/text OK</th><th>Strategy</th><th>Property</th><th>Price</th><th>Details</th></tr>' +
     (finance.length ? finance.map((f) => `<tr><td>${dt(f.created_at)}</td><td>${esc(f.name)}</td><td><a href="mailto:${esc(f.email)}">${esc(f.email)}</a></td><td>${esc(f.phone)}</td><td>${f.contact_consent ? 'Yes' : 'No'}</td><td>${esc(f.strategy)}</td><td>${esc(f.address)}</td><td>${money(f.summary && f.summary.price)}</td><td class="wrapcell">${esc(Object.entries(f.details || {}).filter(([, v]) => v).map(([k, v]) => k + ': ' + v).join(' · '))}</td></tr>`).join('')
       : '<tr><td colspan="9" class="muted">None yet.</td></tr>');
-  document.getElementById('leads').innerHTML = '<tr><th>Signed up</th><th>Last seen</th><th>Name</th><th>Email</th><th>Phone</th><th>Call/text OK</th><th>Lookups</th><th>Saved deals</th><th>Finance requests</th></tr>' +
-    (leads.length ? leads.map((l) => `<tr><td>${dt(l.created_at)}</td><td>${dt(l.last_seen_at)}</td><td>${esc(l.name)}</td><td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></td><td>${esc(l.phone)}</td><td>${l.contact_consent ? 'Yes' : 'No'}</td><td>${l.lookups}</td><td>${l.deals}</td><td>${l.finance_requests}</td></tr>`).join('')
-      : '<tr><td colspan="9" class="muted">None yet.</td></tr>');
+  document.getElementById('leads').innerHTML = '<tr><th>Signed up</th><th>Last seen</th><th>Name</th><th>Email</th><th>Verified</th><th>Phone</th><th>Call/text OK</th><th>Lookups</th><th>Saved deals</th><th>Finance requests</th></tr>' +
+    (leads.length ? leads.map((l) => `<tr><td>${dt(l.created_at)}</td><td>${dt(l.last_seen_at)}</td><td>${esc(l.name)}</td><td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></td><td>${l.email_verified ? 'Yes' : 'No'}</td><td>${esc(l.phone)}</td><td>${l.contact_consent ? 'Yes' : 'No'}</td><td>${l.lookups}</td><td>${l.deals}</td><td>${l.finance_requests}</td></tr>`).join('')
+      : '<tr><td colspan="10" class="muted">None yet.</td></tr>');
 });
 </script>
 </body>
