@@ -24,6 +24,9 @@
 <main>
   <h1>RentIQ leads</h1>
   <p class="muted">Download: <a href="/admin/leads.csv">leads.csv</a> · <a href="/admin/finance.csv">finance-requests.csv</a> · <a href="/admin/backtest">Rent accuracy test</a></p>
+  <h2>Subscriptions</h2>
+  <p id="mrr" class="muted"></p>
+  <div class="wrap"><table id="subs"></table></div>
   <h2>Financing requests</h2>
   <div class="wrap"><table id="fin"></table></div>
   <h2>All accounts</h2>
@@ -32,8 +35,15 @@
 <script>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt = (s) => s ? new Date(s).toLocaleString() : '';
-const money = (n) => n == null ? '—' : (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
-fetch('/admin/data').then((r) => r.json()).then(({ leads, finance }) => {
+const money = (n) => n == null ? '—' : (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+fetch('/admin/data').then((r) => r.json()).then(({ leads, finance, subscriptions = [] }) => {
+  const live = subscriptions.filter((s) => ['active', 'trialing', 'past_due'].includes(s.status));
+  const mrr = live.reduce((t, s) => t + (s.unit_amount || 0) / 100 / (s.billing_interval === 'year' ? 12 : 1), 0);
+  const by = (p) => live.filter((s) => s.plan === p).length;
+  document.getElementById('mrr').textContent = `${live.length} paying · monthly recurring revenue ${money(mrr)} · Starter ${by('starter')} · Investor ${by('investor')} · Pro ${by('pro')} · past due ${live.filter((s) => s.status === 'past_due').length}`;
+  document.getElementById('subs').innerHTML = '<tr><th>Started</th><th>Name</th><th>Email</th><th>Plan</th><th>Billing</th><th>Price</th><th>Status</th><th>Renews / ends</th></tr>' +
+    (subscriptions.length ? subscriptions.map((s) => `<tr><td>${dt(s.created_at)}</td><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.plan)}</td><td>${esc(s.billing_interval)}</td><td>${money((s.unit_amount || 0) / 100)}</td><td>${esc(s.status)}${s.cancel_at_period_end ? ' (canceling)' : ''}</td><td>${dt(s.current_period_end)}</td></tr>`).join('')
+      : '<tr><td colspan="8" class="muted">None yet.</td></tr>');
   document.getElementById('fin').innerHTML = '<tr><th>When</th><th>Name</th><th>Email</th><th>Phone</th><th>Call/text OK</th><th>Strategy</th><th>Property</th><th>Price</th><th>Details</th></tr>' +
     (finance.length ? finance.map((f) => `<tr><td>${dt(f.created_at)}</td><td>${esc(f.name)}</td><td><a href="mailto:${esc(f.email)}">${esc(f.email)}</a></td><td>${esc(f.phone)}</td><td>${f.contact_consent ? 'Yes' : 'No'}</td><td>${esc(f.strategy)}</td><td>${esc(f.address)}</td><td>${money(f.summary && f.summary.price)}</td><td class="wrapcell">${esc(Object.entries(f.details || {}).filter(([, v]) => v).map(([k, v]) => k + ': ' + v).join(' · '))}</td></tr>`).join('')
       : '<tr><td colspan="9" class="muted">None yet.</td></tr>');

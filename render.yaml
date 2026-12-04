@@ -24,5 +24,9 @@ services:
         sync: false
       - key: HUD_API_TOKEN        # optional: free HUD USER token; adds HUD fair market rent to the rent cross-check
         sync: false
-      - key: FREE_LOOKUPS
-        value: "3"
+      - key: STRIPE_SECRET_KEY    # Stripe restricted or secret key (sk_test_... while testing)
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET  # whsec_... from the webhook endpoint https://rentiqapp.com/api/stripe/webhook
+        sync: false
+      - key: OWNER_EMAILS         # your email(s), comma-separated: unlimited analyses. Never for agents/referral partners.
+        sync: false

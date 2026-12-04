@@ -12,7 +12,7 @@ side by side, with cash flow, cash-on-cash, cap rate, and lender-style DSCR.
 - **USDA eligible-area checker**: `/usda` (see `lib/checker.js`, `scripts/verify.js`).
 
 ## Accounts & lead capture (needs `DATABASE_URL`)
-- First lookups are free (`FREE_LOOKUPS`, default 3); saving, printing, more lookups, and "Talk to a loan officer" require a free account (name, email, optional phone).
+- Plans: Free (1 analysis a month; the first works without an account), Starter, Investor, and Pro. See "Subscriptions" below.
 - Call/text consent is a separate, optional, unchecked box. The exact consent text shown is stored with the lead. Text lives in `config/compliance.js` (placeholders until compliance approves).
 - Leads: `/admin` (user `admin`, password `ADMIN_PASSWORD`), CSV export, and optional `LEAD_WEBHOOK_URL` (Google Sheets script in `docs/google-sheets-leads.gs`).
 - The app never shows a rate: rate and points are blank until the user enters their own.
@@ -62,6 +62,30 @@ Public-record facts (beds, baths, sq ft) are often stale: additions, finished bo
   - A warning appears when the listing comps and the automated estimate differ by 12% or more.
 - **Rent accuracy test** at `/admin/backtest` (admin login). Paste properties with known recent leases (`address, beds, baths, sqft, rent`, up to 25 per run). It reports, for each source, the median miss, the average bias (negative means the source runs low), and the share within 5% and within 10%. Uses about 4 RentCast calls per new property.
 - Not yet built: automatic verification against county CAMA records (Mecklenburg, Union, and others). The county GIS services couldn't be reached from the development sandbox, so their field names are unverified.
+
+## Subscriptions (Stripe)
+
+| Plan | Monthly | Annual (11 months' price) | Analyses / month (annual) | Airbnb estimates | Market trends, PDF | Saved deals |
+|---|---|---|---|---|---|---|
+| Free | $0 | — | 1 | — | — | 1 |
+| Starter | $6.99 | $76.99 | 5 (6) | — | ✓ | 15 |
+| Investor | $19.99 | $219 | 25 (30) | 5 (once `STR_LIVE=1`) | ✓ | Unlimited |
+| Pro | $49 | $539 | 75 (85) | 20 (once `STR_LIVE=1`) | ✓, with logo | Unlimited |
+
+Plans are defined in `lib/plans.js`.
+
+**Metering.** One analysis is one property per monthly window. Re-opening or correcting a property already analyzed that month is free. Free plans use calendar months (UTC). Paid plans reset on the subscription's billing day, every month even on annual plans. Signed out, a browser gets 1 analysis a month. That analysis counts toward the account if the visitor signs up in the same browser that month. Anti-abuse caps, configurable in env: `ANON_ANALYSES_PER_IP` (default 3 a month) and `SIGNUPS_PER_IP` (default 3 per 30 days). `OWNER_EMAILS` gives unlimited access to you and your staff only; never give it to agents or referral partners (RESPA Section 8).
+
+**Stripe setup**
+1. In Stripe test mode, create products Starter, Investor, and Pro. Give each a monthly and a yearly recurring price at the amounts above. Set each price's **lookup key** to `starter_month`, `starter_year`, `investor_month`, `investor_year`, `pro_month`, or `pro_year`. The app finds prices by lookup key, so no price IDs go in env.
+2. Webhook: add endpoint `https://rentiqapp.com/api/stripe/webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`.
+3. Billing portal (Settings → Billing → Customer portal): allow cancel (at period end), update payment method, view invoices, and switch plans between the six prices.
+4. In Render, set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. A restricted key works with write access to Checkout Sessions, Customers, and Customer portal, plus read access to Prices and Subscriptions.
+5. Optional: `STRIPE_AUTOMATIC_TAX=1` (after setting up Stripe Tax) and `STRIPE_REQUIRE_TOS=1` (after adding your Terms URL in Stripe's public details).
+
+**Raising a price later** (e.g. Investor to $24.99 when STR goes live): create the new price in Stripe and choose "transfer lookup key" from the old price. New checkouts get the new price; existing subscribers keep theirs. That's how founding-member pricing works. Then update the display price in `lib/plans.js`.
+
+The webhook re-reads each subscription from Stripe, so out-of-order events are harmless. It de-duplicates by event ID, and Stripe retries if processing fails. Card data never touches this server.
 
 ## Sign-in (email links)
 

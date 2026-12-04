@@ -1,7 +1,7 @@
 'use strict';
 // RentIQ server. Node 18+. Only dependency: pg (used when DATABASE_URL is set).
 //   RENTCAST_API_KEY=... [DATABASE_URL=postgres://...] node server.js   -> http://localhost:3000
-// Env: PORT, RENTCAST_API_KEY, DATABASE_URL, ADMIN_PASSWORD, ACCESS_CODE, FREE_LOOKUPS (default 3),
+// Env: PORT, RENTCAST_API_KEY, DATABASE_URL, ADMIN_PASSWORD, ACCESS_CODE, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
 //      LEAD_WEBHOOK_URL (optional: POSTs new leads/finance requests as JSON, e.g. to Zapier -> your CRM)
 
 const http = require('http');
@@ -15,7 +15,6 @@ const compliance = require('./config/compliance');
 
 const PORT = Number(process.env.PORT || 3000);
 const REFRESH_HOURS = Number(process.env.REFRESH_HOURS || 24);
-const FREE_LOOKUPS = Number(process.env.FREE_LOOKUPS || 3);
 const DATA_DIR = path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -25,6 +24,12 @@ const mailer = require('./lib/mailer');
 const rentcomps = require('./lib/rentcomps');
 const hud = require('./lib/hud');
 const backtest = require('./lib/backtest');
+const plans = require('./lib/plans');
+const billing = require('./lib/billing');
+const stripe = require('./lib/stripe');
+// Anti-abuse: signed-out analyses per network per month, and new free accounts per network per 30 days.
+const ANON_PER_IP = Number(process.env.ANON_ANALYSES_PER_IP || 3);
+const SIGNUPS_PER_IP = Number(process.env.SIGNUPS_PER_IP || 3);
 // Base URL for links in emails. Never derived from the request's Host header (that would let anyone forge links).
 const APP_URL = (process.env.APP_URL || 'https://rentiqapp.com').replace(/\/$/, '');
 
@@ -70,7 +75,18 @@ async function readJson(req, limit = 32 * 1024) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw httpError(400, 'Invalid JSON'); }
 }
 
-function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
+function httpError(status, message, extra) { const e = new Error(message); e.status = status; e.extra = extra; return e; }
+
+async function readRaw(req, limit = 512 * 1024) {
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > limit) throw httpError(413, 'Request too large');
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 const clean = (s, max = 200) => String(s ?? '').trim().slice(0, max);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -121,6 +137,36 @@ async function context(req, res) {
   };
 }
 
+async function entitlementFor(ctx) {
+  if (ctx._ent) return ctx._ent;
+  const subs = ctx.lead && db.enabled() ? await db.subscriptionsForLead(ctx.lead.id) : [];
+  ctx._ent = billing.entitlement(ctx.lead, subs);
+  return ctx._ent;
+}
+const who = (ctx) => ({ leadId: ctx.lead && ctx.lead.id, visitorId: ctx.visitorId });
+
+async function usageFor(ctx) {
+  const ent = await entitlementFor(ctx);
+  const used = db.enabled() ? await db.analysesUsed(who(ctx), ent.window.start) : 0;
+  return { used, limit: ent.limit, resetsAt: ent.window.end.toISOString() };
+}
+
+function requirePlanFeature(ent, feature, message) {
+  if (!ent.plan[feature]) throw httpError(402, message, { error: 'upgrade_required', feature, plan: ent.plan.id });
+}
+
+// Re-read a subscription from Stripe (never trust event order) and mirror it locally.
+async function syncSubscription(subId, leadIdHint) {
+  const s = stripe.summarize(await stripe.call('GET', `/subscriptions/${subId}`));
+  const pk = plans.fromLookupKey(s.lookupKey);
+  if (!pk) { console.error(`[billing] subscription ${s.id} has price ${s.priceId} with no RentIQ lookup key; ignored`); return; }
+  let leadId = leadIdHint || s.leadId;
+  if (!leadId) { const l = await db.leadByCustomer(s.customerId); leadId = l && l.id; }
+  if (leadId) await db.setStripeCustomer(leadId, s.customerId);
+  await db.upsertSubscription({ ...s, ...pk, leadId: leadId || null });
+  console.log(`[billing] ${s.id} lead=${leadId} ${pk.plan}/${pk.interval} ${s.status}`);
+}
+
 function requireLead(ctx) {
   if (!db.enabled()) throw httpError(503, 'Accounts are not set up yet.');
   if (!ctx.lead) throw httpError(401, 'signup_required');
@@ -131,12 +177,19 @@ async function api(req, res, url, ctx) {
   const p = url.pathname;
 
   if (p === '/api/me' && req.method === 'GET') {
-    const used = db.enabled() && !ctx.lead ? await db.distinctLookups(ctx.visitorId) : 0;
+    const ent = await entitlementFor(ctx);
+    const usage = db.enabled() ? await usageFor(ctx) : null;
     return send(res, 200, {
+      plan: { id: ent.plan.id, name: ent.plan.name, interval: ent.interval, status: ent.status, owner: !!ent.owner,
+        cancelAtPeriodEnd: !!(ent.sub && ent.sub.cancel_at_period_end),
+        renewsAt: ent.sub && ent.sub.current_period_end, features: { market: ent.plan.market, pdf: ent.plan.pdf, savedDeals: ent.plan.savedDeals } },
+      usage,
+      billingEnabled: db.enabled() && stripe.configured(),
+      strLive: process.env.STR_LIVE === '1',
+      plans: plans.catalog(),
       accountsEnabled: db.enabled(),
       emailLogin: db.enabled() && mailer.configured(),
       lead: ctx.lead && { name: ctx.lead.name, email: ctx.lead.email },
-      freeLookupsLeft: ctx.lead || !db.enabled() ? null : Math.max(0, FREE_LOOKUPS - used),
       consentText: compliance.contactConsentText,
       footerHtml: compliance.footerHtml,
       privacyPolicyUrl: compliance.privacyPolicyUrl,
@@ -154,6 +207,9 @@ async function api(req, res, url, ctx) {
     if (b.phone && !phone) throw httpError(400, 'Please enter a 10-digit US phone number.');
     if (b.contactConsent && !phone) throw httpError(400, 'Add a phone number to agree to calls and texts.');
     const source = clean(b.source, 50) || 'signup';
+    if (ctx.ip && (await db.signupsFromIp(ctx.ip)) >= SIGNUPS_PER_IP && !(await db.leadByEmail(email))) {
+      throw httpError(429, 'Too many new accounts from this network this month. Log in to an existing account instead.');
+    }
     const lead = await db.createLead({
       name, email, phone, contactConsent: !!b.contactConsent, consentText: compliance.contactConsentText,
       source, ip: ctx.ip, userAgent: clean(req.headers['user-agent'], 300),
@@ -211,15 +267,38 @@ async function api(req, res, url, ctx) {
     if (rateLimited(ctx.ip, 'prop', 6)) throw httpError(429, 'Too many lookups. Try again in a minute.');
     const address = clean(url.searchParams.get('address'), 200);
     if (address.length < 8) throw httpError(400, 'Enter a full street address.');
-    if (db.enabled() && !ctx.lead && !(await db.hasLookedUp(ctx.visitorId, address))) {
-      if ((await db.distinctLookups(ctx.visitorId)) >= FREE_LOOKUPS) throw httpError(401, 'signup_required');
+    // Plan metering: one analysis = one property per monthly window. Re-opening or correcting a
+    // property already analyzed this window is free. Checked before any RentCast call is made.
+    const inputKey = billing.addressKey(address);
+    let ent = null, alreadyCounted = true;
+    if (db.enabled()) {
+      ent = await entitlementFor(ctx);
+      alreadyCounted = await db.analyzedInWindow(who(ctx), ent.window.start, [inputKey]);
+      if (!alreadyCounted && ent.limit != null) {
+        const resetsAt = ent.window.end.toISOString();
+        if (!ctx.lead && ctx.ip && (await db.anonAnalysesByIp(ctx.ip, ent.window.start)) >= ANON_PER_IP) {
+          throw httpError(401, 'signup_required', { reason: 'free_used', resetsAt });
+        }
+        const used = await db.analysesUsed(who(ctx), ent.window.start);
+        if (used >= ent.limit) {
+          if (!ctx.lead) throw httpError(401, 'signup_required', { reason: 'free_used', resetsAt });
+          throw httpError(402, 'limit_reached', { plan: ent.plan.id, interval: ent.interval, used, limit: ent.limit, resetsAt });
+        }
+      }
     }
     // Optional corrections to the public record; they re-run the value and rent estimates.
     const q = (k) => url.searchParams.get(k);
     const overrides = { bedrooms: q('beds'), bathrooms: q('baths'), squareFootage: q('sqft'), propertyType: q('type') };
     const r = await rentcast.lookupProperty(address, { overrides });
     if (!r.facts && !r.value && !r.rent) throw httpError(404, "Couldn't find that address. Include city, state, and ZIP.");
-    if (db.enabled()) await db.recordLookup(ctx.visitorId, ctx.lead && ctx.lead.id, address);
+    if (db.enabled()) {
+      await db.recordLookup(ctx.visitorId, ctx.lead && ctx.lead.id, address);
+      if (!alreadyCounted) {
+        await db.recordAnalysis({ leadId: ctx.lead && ctx.lead.id, visitorId: ctx.visitorId, ip: ctx.ip, inputKey,
+          addressKey: billing.addressKey(r.facts && r.facts.formattedAddress || address), plan: ent.plan.id });
+      }
+      r.usage = await usageFor(ctx);
+    }
     if (r.facts && r.facts.latitude) r.usda = usda.classifyPoint(r.facts.longitude, r.facts.latitude);
     return send(res, 200, r);
   }
@@ -232,6 +311,12 @@ async function api(req, res, url, ctx) {
     requireLead(ctx);
     const b = await readJson(req, 256 * 1024);
     if (!b.inputs || typeof b.inputs !== 'object') throw httpError(400, 'Missing deal inputs');
+    const ent = await entitlementFor(ctx);
+    const existing = Number(b.id) && await db.getDeal(ctx.lead.id, Number(b.id));
+    if (!existing && ent.plan.savedDeals != null && (await db.countDeals(ctx.lead.id)) >= ent.plan.savedDeals) {
+      throw httpError(402, `Your ${ent.plan.name} plan saves up to ${ent.plan.savedDeals} deal${ent.plan.savedDeals === 1 ? '' : 's'}. Delete one or upgrade.`,
+        { error: 'upgrade_required', feature: 'savedDeals', plan: ent.plan.id });
+    }
     const id = await db.saveDeal(ctx.lead.id, {
       id: Number(b.id) || null, address: clean(b.address, 200), inputs: b.inputs,
       property: b.property || null, summary: b.summary || null,
@@ -280,18 +365,94 @@ async function api(req, res, url, ctx) {
     }
     // Costs a RentCast call per new zip, so only signed-in users get it once accounts are on.
     if (db.enabled() && !ctx.lead) throw httpError(401, 'signup_required');
+    if (db.enabled()) requirePlanFeature(await entitlementFor(ctx), 'market', 'ZIP market trends are included with Starter and up.');
     if (rateLimited(ctx.ip, 'market', 6)) throw httpError(429, 'Too many requests. Try again in a minute.');
     const zip = String(url.searchParams.get('zip') || '');
     if (!/^\d{5}$/.test(zip)) throw httpError(400, 'Provide a 5-digit ZIP code.');
     const m = await rentcast.marketStats(zip);
     return m ? send(res, 200, m) : send(res, 404, { error: 'No market data for that ZIP.' });
   }
+  // ---------- billing ----------
+  if (p === '/api/stripe/webhook' && req.method === 'POST') {
+    if (!db.enabled() || !stripe.configured()) throw httpError(503, 'Billing not configured');
+    const raw = await readRaw(req);
+    const event = stripe.verifyWebhook(raw, req.headers['stripe-signature']);
+    if (!event) throw httpError(400, 'Invalid signature');
+    if (!(await db.claimStripeEvent(event.id, event.type))) return send(res, 200, { received: true, duplicate: true });
+    try {
+      const o = event.data && event.data.object || {};
+      if (event.type === 'checkout.session.completed' && o.mode === 'subscription') {
+        const leadId = Number(o.client_reference_id) || null;
+        if (leadId && o.customer) await db.setStripeCustomer(leadId, o.customer);
+        if (o.subscription) await syncSubscription(o.subscription, leadId);
+      } else if (event.type.startsWith('customer.subscription.')) {
+        await syncSubscription(o.id);
+      } else if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+        const subId = o.subscription || (o.parent && o.parent.subscription_details && o.parent.subscription_details.subscription);
+        if (subId) await syncSubscription(typeof subId === 'string' ? subId : subId.id);
+      }
+    } catch (err) {
+      await db.releaseStripeEvent(event.id); // let Stripe retry
+      throw err;
+    }
+    return send(res, 200, { received: true });
+  }
+
+  if (p === '/api/billing/checkout' && req.method === 'POST') {
+    requireLead(ctx);
+    if (!stripe.configured()) throw httpError(503, 'Subscriptions are not open yet.');
+    if (rateLimited(ctx.ip, 'checkout', 10)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    const b = await readJson(req);
+    const plan = plans.PAID.includes(b.plan) ? b.plan : null;
+    const interval = plans.INTERVALS.includes(b.interval) ? b.interval : null;
+    if (!plan || !interval) throw httpError(400, 'Choose a plan.');
+    const lead = await db.leadById(ctx.lead.id);
+    const ent = await entitlementFor(ctx);
+    // Already subscribed: plan changes and cancellations happen in Stripe's billing portal (prorated).
+    if (ent.sub && lead.stripe_customer_id) {
+      const portal = await stripe.call('POST', '/billing_portal/sessions', { customer: lead.stripe_customer_id, return_url: `${APP_URL}/?billing=portal` });
+      return send(res, 200, { url: portal.url, portal: true });
+    }
+    const keys = plans.PAID.flatMap((pl) => plans.INTERVALS.map((iv) => plans.lookupKey(pl, iv)));
+    const price = (await stripe.pricesByLookupKey(keys))[plans.lookupKey(plan, interval)];
+    if (!price) throw httpError(503, 'That plan is not available yet.');
+    let customer = lead.stripe_customer_id;
+    if (!customer) {
+      const c = await stripe.call('POST', '/customers', { email: lead.email, name: lead.name, metadata: { lead_id: lead.id } },
+        { idempotencyKey: `rentiq-customer-${lead.id}` });
+      customer = c.id;
+      await db.setStripeCustomer(lead.id, customer);
+    }
+    const tax = process.env.STRIPE_AUTOMATIC_TAX === '1';
+    const session = await stripe.call('POST', '/checkout/sessions', {
+      mode: 'subscription', customer, client_reference_id: String(lead.id),
+      line_items: [{ price: price.id, quantity: 1 }],
+      subscription_data: { metadata: { lead_id: lead.id } },
+      allow_promotion_codes: 'true',
+      success_url: `${APP_URL}/?billing=success`, cancel_url: `${APP_URL}/?billing=cancel#pricing`,
+      ...(tax ? { automatic_tax: { enabled: 'true' }, customer_update: { address: 'auto', name: 'auto' }, billing_address_collection: 'required' } : {}),
+      ...(process.env.STRIPE_REQUIRE_TOS === '1' ? { consent_collection: { terms_of_service: 'required' } } : {}),
+    });
+    return send(res, 200, { url: session.url });
+  }
+
+  if (p === '/api/billing/portal' && req.method === 'POST') {
+    requireLead(ctx);
+    if (!stripe.configured()) throw httpError(503, 'Subscriptions are not open yet.');
+    const lead = await db.leadById(ctx.lead.id);
+    if (!lead.stripe_customer_id) throw httpError(400, 'No billing account yet.');
+    const portal = await stripe.call('POST', '/billing_portal/sessions', { customer: lead.stripe_customer_id, return_url: `${APP_URL}/?billing=portal` });
+    return send(res, 200, { url: portal.url });
+  }
+
   // Rent cross-checks: our own listing-comps estimate (1 cached RentCast call) + HUD SAFMR (free).
   if (p === '/api/rentcheck' && req.method === 'GET') {
     if (process.env.ACCESS_CODE && !safeEqual(req.headers['x-access-code'] || '', process.env.ACCESS_CODE)) {
       throw httpError(401, 'access_code_required');
     }
     if (rateLimited(ctx.ip, 'rentcheck', 8)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    // Part of an analysis, not a standalone product: require one in the last day.
+    if (db.enabled() && !(await db.recentAnalysis(who(ctx)))) throw httpError(403, 'Run an analysis first.');
     const q = (k) => url.searchParams.get(k);
     const lat = Number(q('lat')), lng = Number(q('lng'));
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || !lat || !lng) throw httpError(400, 'Provide lat and lng.');
@@ -397,7 +558,7 @@ async function admin(req, res, url) {
     return send(res, 200, fs.readFileSync(path.join(PUBLIC_DIR, 'admin.html')), 'text/html; charset=utf-8');
   }
   if (url.pathname === '/admin/data') {
-    return send(res, 200, { leads: await db.adminLeads(), finance: await db.adminFinanceRequests() });
+    return send(res, 200, { leads: await db.adminLeads(), finance: await db.adminFinanceRequests(), subscriptions: await db.adminSubscriptions() });
   }
   return send(res, 404, 'Not found', 'text/plain');
 }
@@ -429,7 +590,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url, await context(req, res));
     return serveStatic(req, res, url);
   } catch (err) {
-    if (err.status) return send(res, err.status, { error: err.message });
+    if (err.status) return send(res, err.status, { error: err.message, ...(err.extra || {}) });
     console.error(err);
     return send(res, 502, { error: 'Something went wrong. A data provider may be down; try again shortly.' });
   }
