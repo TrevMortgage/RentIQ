@@ -61,7 +61,12 @@ Public-record facts (beds, baths, sq ft) are often stale: additions, finished bo
   - *HUD Small Area Fair Market Rent* by ZIP and bedroom count. HUD sets it near the 40th percentile of gross rent (including utilities), so it serves as a floor, not as market rent. Set `HUD_API_TOKEN` (free at https://www.huduser.gov/portal/dataset/fmr-api.html) to turn it on. The county comes from the Census geocoder, which needs no key.
   - A warning appears when the listing comps and the automated estimate differ by 12% or more.
 - **Rent accuracy test** at `/admin/backtest` (admin login). Paste properties with known recent leases (`address, beds, baths, sqft, rent`, up to 25 per run). It reports, for each source, the median miss, the average bias (negative means the source runs low), and the share within 5% and within 10%. Uses about 4 RentCast calls per new property.
-- Not yet built: automatic verification against county CAMA records (Mecklenburg, Union, and others). The county GIS services couldn't be reached from the development sandbox, so their field names are unverified.
+- **County record (NC)** at `/api/county`, loaded after every NC lookup. It's free public data with no key.
+  - The statewide NC OneMap parcel layer gives tax value, year built, use code, acreage, and last sale for every county.
+  - Union County also gives heated living area, quality, and condition. When RentCast's sq ft differs from the county's by more than 10%, a "Use county sq ft" button re-runs the estimates.
+  - Mecklenburg publishes no beds, baths, or sq ft through any public service; Polaris shows them only to people. Neither does the statewide layer.
+  - Records are matched by house number within 250 m, so a geocoded point that falls on a neighbor's lot doesn't return the neighbor's record. Owner names are never requested.
+  - To add a county: find its CAMA layer with living area and join on the parcel number, as `lib/county.js` does for Union.
 
 ## Subscriptions (Stripe)
 

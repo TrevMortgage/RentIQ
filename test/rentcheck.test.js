@@ -66,3 +66,18 @@ test('backtest: parses rows with commas in address and scores each source', asyn
   assert.strictEqual(r.summary.b.n, 0);
   assert.strictEqual(r.summary.blend.n, 0); // needs 2+ sources
 });
+
+const { summarizeUnion, houseNumber } = require('../lib/county');
+test('county: house number parsing and Union building summary (latest year, deduped, largest structure)', () => {
+  assert.strictEqual(houseNumber('3038 Windsor Meadow Ln, Matthews, NC'), '3038');
+  assert.strictEqual(houseNumber('Windsor Meadow Ln'), null);
+  const rows = [
+    { Tax_year: 2026, structure_id: 1, gross_living_area: 2000, year_built: 1996 },
+    { Tax_year: 2027, structure_id: 2, gross_living_area: 1104, year_built: 1996, quality_description: 'Fair' },
+    { Tax_year: 2027, structure_id: 3, gross_living_area: 2961, year_built: 1990, quality_description: 'Average Plus' },
+    { Tax_year: 2027, structure_id: 3, gross_living_area: 2961, year_built: 1990, quality_description: 'Average Plus' },
+  ];
+  const u = summarizeUnion(rows);
+  assert.deepStrictEqual([u.livingArea, u.yearBuilt, u.structures, u.taxYear, u.quality], [2961, 1990, 2, 2027, 'Average Plus']);
+  assert.strictEqual(summarizeUnion([]), null);
+});

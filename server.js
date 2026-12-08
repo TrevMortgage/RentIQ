@@ -24,6 +24,7 @@ const mailer = require('./lib/mailer');
 const rentcomps = require('./lib/rentcomps');
 const hud = require('./lib/hud');
 const backtest = require('./lib/backtest');
+const county = require('./lib/county');
 const plans = require('./lib/plans');
 const billing = require('./lib/billing');
 const stripe = require('./lib/stripe');
@@ -464,6 +465,22 @@ async function api(req, res, url, ctx) {
       hud.safmr({ ...subject, zipCode: zip }).catch((e) => { console.error('hud', e.message); return null; }),
     ]);
     return send(res, 200, { comps, hud: fmr, hudConfigured: hud.configured() });
+  }
+  // County tax record (NC only; free public data). Part of an analysis, like the rent cross-check.
+  if (p === '/api/county' && req.method === 'GET') {
+    if (rateLimited(ctx.ip, 'county', 12)) throw httpError(429, 'Too many requests. Try again in a minute.');
+    if (db.enabled() && !(await db.recentAnalysis(who(ctx)))) throw httpError(403, 'Run an analysis first.');
+    const lat = Number(url.searchParams.get('lat')), lng = Number(url.searchParams.get('lng'));
+    const state = clean(url.searchParams.get('state'), 2).toUpperCase();
+    if (state !== 'NC') return send(res, 200, { record: null, reason: 'unsupported_state' });
+    if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || !lat || !lng) throw httpError(400, 'Provide lat and lng.');
+    try {
+      const record = await county.countyRecord({ latitude: lat, longitude: lng, address: clean(url.searchParams.get('address'), 200) });
+      return send(res, 200, { record });
+    } catch (e) {
+      console.error('county:', e.message);
+      return send(res, 200, { record: null, reason: 'unavailable' });
+    }
   }
   if (p === '/api/flood' && req.method === 'GET') {
     if (rateLimited(ctx.ip, 'flood', 20)) throw httpError(429, 'Too many requests. Try again in a minute.');
